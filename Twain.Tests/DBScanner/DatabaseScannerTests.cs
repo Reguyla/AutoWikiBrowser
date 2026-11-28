@@ -243,15 +243,16 @@ public class DatabaseScannerTests
     {
         string[] titles =
         {
-            "Alpha",
-            "Bravo",
-            "Charlie",
-            "Delta",
-            "Echo"
-        };
+        "Alpha",
+        "Bravo",
+        "Charlie",
+        "Delta",
+        "Echo"
+    };
 
         List<string> results = RunScanner(
             CreateDump(titles),
+            out DatabaseScanResult completion,
             startFrom);
 
         string[] expected = titles
@@ -260,6 +261,16 @@ public class DatabaseScannerTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(DatabaseScanCompletionReason.Completed));
+
+            Assert.That(completion.IsSuccessful, Is.True);
+            Assert.That(completion.ArticlesScanned, Is.EqualTo(expectedCount));
+            Assert.That(completion.MatchesFound, Is.EqualTo(expectedCount));
+            Assert.That(completion.LastArticleTitle, Is.EqualTo("Echo"));
+            Assert.That(completion.Error, Is.Null);
+
             Assert.That(results, Has.Count.EqualTo(expectedCount));
             Assert.That(results, Does.Contain(startFrom));
             Assert.That(results, Is.EquivalentTo(expected));
@@ -267,16 +278,30 @@ public class DatabaseScannerTests
     }
 
     [Test]
-    public void Scan_StartFromNonexistentArticle_ReturnsNoArticles()
+    public void Scan_StartFromNonexistentArticle_ReturnsStartArticleNotFound()
     {
         string xml = CreateDump(
             new[] { "Alpha", "Bravo", "Charlie" });
 
         List<string> results = RunScanner(
             xml,
-            "Nonexistent");
+            out DatabaseScanResult completion,
+            startFrom: "Nonexistent");
 
-        Assert.That(results, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(
+                    DatabaseScanCompletionReason.StartArticleNotFound));
+
+            Assert.That(completion.IsSuccessful, Is.False);
+            Assert.That(completion.ArticlesScanned, Is.Zero);
+            Assert.That(completion.MatchesFound, Is.Zero);
+            Assert.That(completion.LastArticleTitle, Is.EqualTo("Charlie"));
+            Assert.That(completion.Error, Is.Null);
+            Assert.That(results, Is.Empty);
+        });
     }
 
     [Test]
@@ -287,9 +312,22 @@ public class DatabaseScannerTests
 
         List<string> results = RunScanner(
             xml,
-            "bravo");
+            out DatabaseScanResult completion,
+            startFrom: "bravo");
 
-        Assert.That(results, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(
+                    DatabaseScanCompletionReason.StartArticleNotFound));
+
+            Assert.That(completion.IsSuccessful, Is.False);
+            Assert.That(completion.ArticlesScanned, Is.Zero);
+            Assert.That(completion.MatchesFound, Is.Zero);
+            Assert.That(completion.Error, Is.Null);
+            Assert.That(results, Is.Empty);
+        });
     }
 
     [Test]
@@ -570,6 +608,105 @@ public class DatabaseScannerTests
             Assert.That(completion.ArticlesScanned, Is.EqualTo(1));
             Assert.That(completion.MatchesFound, Is.EqualTo(1));
             Assert.That(results, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void Scan_EmptyDumpWithStartFrom_ReturnsStartArticleNotFound()
+    {
+        List<string> results = RunScanner(
+            CreateDump(Array.Empty<string>()),
+            out DatabaseScanResult completion,
+            startFrom: "Alpha");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(
+                    DatabaseScanCompletionReason.StartArticleNotFound));
+
+            Assert.That(completion.IsSuccessful, Is.False);
+            Assert.That(completion.ArticlesScanned, Is.Zero);
+            Assert.That(completion.MatchesFound, Is.Zero);
+            Assert.That(completion.LastArticleTitle, Is.Empty);
+            Assert.That(completion.Error, Is.Null);
+            Assert.That(results, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Scan_StartFromFoundWithNoMatches_ReturnsCompleted()
+    {
+        string[] titles =
+        {
+        "Alpha",
+        "Bravo",
+        "Charlie",
+        "Delta",
+        "Echo"
+    };
+
+        List<string> results = RunScanner(
+            CreateDump(titles),
+            out DatabaseScanResult completion,
+            startFrom: "Charlie",
+            scanners: new List<Scan>
+            {
+            new TitlePrefixScan("Z")
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(DatabaseScanCompletionReason.Completed));
+
+            Assert.That(completion.IsSuccessful, Is.True);
+            Assert.That(completion.ArticlesScanned, Is.EqualTo(3));
+            Assert.That(completion.MatchesFound, Is.Zero);
+            Assert.That(completion.LastArticleTitle, Is.EqualTo("Echo"));
+            Assert.That(completion.Error, Is.Null);
+            Assert.That(results, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Scan_StartFromArticleRejected_ContinuesScanning()
+    {
+        string[] titles =
+        {
+        "Alpha",
+        "Bravo",
+        "Charlie",
+        "Delta",
+        "Echo"
+    };
+
+        List<string> results = RunScanner(
+            CreateDump(titles),
+            out DatabaseScanResult completion,
+            startFrom: "Charlie",
+            scanners: new List<Scan>
+            {
+            new TitlePrefixScan("D")
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(DatabaseScanCompletionReason.Completed));
+
+            Assert.That(completion.IsSuccessful, Is.True);
+            Assert.That(completion.ArticlesScanned, Is.EqualTo(3));
+            Assert.That(completion.MatchesFound, Is.EqualTo(1));
+            Assert.That(completion.LastArticleTitle, Is.EqualTo("Echo"));
+            Assert.That(completion.Error, Is.Null);
+
+            Assert.That(
+                results,
+                Is.EquivalentTo(new[] { "Delta" }));
         });
     }
 }

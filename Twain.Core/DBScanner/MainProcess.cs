@@ -199,7 +199,8 @@ public class MainProcess
     /// have finished processing.
     /// </summary>
     private DatabaseScanResult CreateCompletionResult(
-        string articleTitle)
+        string articleTitle,
+        bool startArticleFound)
     {
         Exception? error =
             _primaryException ?? _workerException;
@@ -213,6 +214,10 @@ public class MainProcess
         else if (IsCancellationRequested)
         {
             reason = DatabaseScanCompletionReason.Cancelled;
+        }
+        else if (!startArticleFound)
+        {
+            reason = DatabaseScanCompletionReason.StartArticleNotFound;
         }
         else
         {
@@ -378,13 +383,13 @@ public class MainProcess
     {
         string articleTitle = string.Empty;
 
+        bool startArticleFound = string.IsNullOrEmpty(From);
+
         try
         {
             using (XmlReader reader = DatabaseDumpReader.CreateReader(stream))
 
             {
-
-                bool startArticleFound = string.IsNullOrEmpty(From);
 
                 while (Run)
                 {
@@ -459,7 +464,9 @@ public class MainProcess
 
             _scanStopwatch.Stop();
 
-            CompletionResult = CreateCompletionResult(articleTitle);
+            CompletionResult = CreateCompletionResult(
+                articleTitle,
+                startArticleFound);
 
             lock (ScanThread)
             {
