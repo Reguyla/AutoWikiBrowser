@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿#nullable enable
+
 using NUnit.Framework;
 using Twain.Core.DBScanner;
 

@@ -17,6 +17,7 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
+using System.Diagnostics;
 using System.Threading;
 using System.Xml;
 using Twain.Core.Background;
@@ -49,6 +50,26 @@ public class ArticleInfo
 public class MainProcess
 {
     public event StopDel? StoppedEvent;
+
+    /// <summary>
+    /// Raised when a database scan terminates and its
+    /// final processing result is available.
+    /// </summary>
+    public event Action<DatabaseScanResult>? ScanCompleted;
+
+    /// <summary>
+    /// Gets the final result of the database scan,
+    /// or null if the scan has not yet terminated.
+    /// </summary>
+    public DatabaseScanResult? CompletionResult { get; private set; }
+
+    /// <summary>
+    /// Indicates whether cancellation of the database scan
+    /// has been explicitly requested.
+    /// </summary>
+    public bool IsCancellationRequested =>
+        _cancellationRequested;
+
     public CrossThreadQueue<string> OutputQueue;
 
     private readonly string FileName;
@@ -73,6 +94,33 @@ public class MainProcess
     /// secondary worker processing.
     /// </summary>
     private Exception? _workerException;
+
+    private Exception? _primaryException;
+
+    private volatile bool _cancellationRequested;
+
+    /// <summary>
+    /// Gets the number of articles submitted for scanner evaluation.
+    /// </summary>
+    public int ArticlesScanned =>
+        Volatile.Read(ref _articlesScanned);
+
+    /// <summary>
+    /// Gets the number of matching articles recorded by the scanner.
+    /// </summary>
+    public int MatchesFound =>
+        Volatile.Read(ref _matchesFound);
+
+    /// <summary>
+    /// Gets the elapsed processing time for the database scan.
+    /// </summary>
+    public TimeSpan ElapsedTime =>
+        _scanStopwatch.Elapsed;
+
+    private int _articlesScanned;
+    private int _matchesFound;
+
+    private readonly Stopwatch _scanStopwatch = new();
 
     private readonly List<Scan> Scanners;
     private readonly bool IgnoreComments;
@@ -133,7 +181,53 @@ public class MainProcess
 
     private void Stopped(object? state)
     {
-        StoppedEvent?.Invoke();
+        try
+        {
+            if (CompletionResult is DatabaseScanResult result)
+            {
+                ScanCompleted?.Invoke(result);
+            }
+        }
+        finally
+        {
+            StoppedEvent?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Creates the final result after all scanner workers
+    /// have finished processing.
+    /// </summary>
+    private DatabaseScanResult CreateCompletionResult(
+        string articleTitle)
+    {
+        Exception? error =
+            _primaryException ?? _workerException;
+
+        DatabaseScanCompletionReason reason;
+
+        if (error is not null)
+        {
+            reason = DatabaseScanCompletionReason.Failed;
+        }
+        else if (IsCancellationRequested)
+        {
+            reason = DatabaseScanCompletionReason.Cancelled;
+        }
+        else
+        {
+            reason = DatabaseScanCompletionReason.Completed;
+        }
+
+        return new DatabaseScanResult
+        {
+            Reason = reason,
+            ArticlesScanned = ArticlesScanned,
+            MatchesFound = MatchesFound,
+            LastArticleTitle = articleTitle,
+            ElapsedTime = ElapsedTime,
+            Error = error
+        };
     }
 
     /// <summary>
@@ -159,7 +253,10 @@ public class MainProcess
     /// </summary>
     public void Stop()
     {
-        RequestStop();
+        if (Run)
+        {
+            RequestStop();
+        }
 
         if (ScanThread != null &&
             ScanThread.ManagedThreadId !=
@@ -180,10 +277,10 @@ public class MainProcess
 
     /// <summary>
     /// Requests cancellation without blocking the calling thread.
-    /// Scan completion is reported after all workers have terminated.
     /// </summary>
     public void RequestStop()
     {
+        _cancellationRequested = true;
         Run = false;
     }
 
@@ -237,6 +334,8 @@ public class MainProcess
 
         // Start secondary workers before the primary scanner
         // begins reading and queuing articles.
+        _scanStopwatch.Start();
+
         foreach (Thread thread in SecondaryThreads)
         {
             thread.Start();
@@ -248,10 +347,16 @@ public class MainProcess
     private void ScanArticle(ArticleInfo ai)
     {
         if (!Run)
+        {
             return;
+        }
+
+        Interlocked.Increment(ref _articlesScanned);
 
         if (IgnoreComments)
+        {
             ai.Text = WikiRegexes.Comments.Replace(ai.Text, "");
+        }
 
         foreach (Scan z in Scanners)
         {
@@ -264,6 +369,8 @@ public class MainProcess
         if (Run)
         {
             OutputQueue.Add(ai.Title);
+
+            Interlocked.Increment(ref _matchesFound);
         }
     }
 
@@ -337,6 +444,8 @@ public class MainProcess
         }
         catch (Exception ex)
         {
+            _primaryException = ex;
+
             Run = false;
 
             if (Message)
@@ -347,6 +456,10 @@ public class MainProcess
         finally
         {
             StopSecondaryWorkers();
+
+            _scanStopwatch.Stop();
+
+            CompletionResult = CreateCompletionResult(articleTitle);
 
             lock (ScanThread)
             {
@@ -413,13 +526,25 @@ public class MainProcess
     /// Shared between the primary scanner, secondary workers
     /// and the calling thread.
     /// </summary>
-    public volatile bool Run = true;
+    private volatile bool _run = true;
+
+    public bool Run
+    {
+        get => _run;
+        set => _run = value;
+    }
 
     /// <summary>
     /// Indicates whether scan completion and error
     /// notifications should be reported.
     /// </summary>
-    public volatile bool Message = true;
+    private volatile bool _message = true;
+
+    public bool Message
+    {
+        get => _message;
+        set => _message = value;
+    }
 
     ThreadPriority mPriority = ThreadPriority.BelowNormal;
     public ThreadPriority Priority
