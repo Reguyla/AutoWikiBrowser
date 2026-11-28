@@ -29,6 +29,12 @@ public class ArticleInfo
 {
     public string Title, Text, Timestamp, Restrictions;
 
+    /// <summary>
+    /// Gets or sets the namespace identifier supplied by the
+    /// database dump, when available.
+    /// </summary>
+    public int? NamespaceId { get; set; }
+
     public bool IsFullyRead
     {
         get
@@ -267,44 +273,50 @@ public class MainProcess
 
         try
         {
-            using (XmlTextReader reader = new XmlTextReader(stream))
+            XmlReaderSettings settings = new()
             {
-                reader.WhitespaceHandling = WhitespaceHandling.None;
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+                IgnoreWhitespace = true,
+                CloseInput = true
+            };
 
-                if (From.Length > 0)
-                {
-                    // move to start from article
-                    while (Run && reader.Read())
-                    {
-                        if (reader.NodeType != XmlNodeType.Element)
-                            continue;
+            using (XmlReader reader = XmlReader.Create(stream, settings))
+            {
 
-                        if (reader.Name != "title")
-                        {
-                            reader.ReadToFollowing("page");
-                            continue;
-                        }
-
-                        // reader.ReadToFollowing("title");
-                        articleTitle = reader.ReadString();
-
-                        if (From.Equals(articleTitle))
-                            break;
-                    }
-                }
+                bool startArticleFound = string.IsNullOrEmpty(From);
 
                 while (Run)
                 {
-                    ArticleInfo ai = ReadArticle(reader);
-                    if (ai == null) break;
+                    ArticleInfo? ai = ReadArticle(reader);
+
+                    if (ai == null)
+                        break;
+
                     articleTitle = ai.Title;
 
-                    // we must maintain a huge enough buffer to safeguard against fluctuations
-                    // of page size
-                    if (MultiThreaded && (PendingArticles.Count < ProcessorCount * 10))
+                    if (!startArticleFound)
+                    {
+                        if (!string.Equals(
+                                From,
+                                articleTitle,
+                                StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        startArticleFound = true;
+                    }
+
+                    if (MultiThreaded &&
+                        PendingArticles.Count < ProcessorCount * 10)
+                    {
                         PendingArticles.Add(ai);
+                    }
                     else
+                    {
                         ScanArticle(ai);
+                    }
                 }
 
                 if (MultiThreaded)
@@ -355,36 +367,71 @@ public class MainProcess
     }
 
     /// <summary>
-    /// Reads a page from the reader, returns ArticleInfo or null if EOF
+    /// Reads the next complete article from the XML dump.
+    /// Skips incomplete pages and returns null when the
+    /// end of the dump is reached or cancellation is requested.
     /// </summary>
-    private ArticleInfo ReadArticle(XmlReader reader)
+    private ArticleInfo? ReadArticle(XmlReader reader)
     {
-        do
-            if (!reader.ReadToFollowing("page")) return null;
-        while (!reader.IsStartElement());
-
-        ArticleInfo ai = new ArticleInfo();
-        while (reader.Read() && reader.Name != "page") // stop on closing element
+        while (Run && reader.ReadToFollowing("page"))
         {
-            if (!reader.IsStartElement()) continue;
-            switch (reader.Name)
+            ArticleInfo ai = new();
+
+            using (XmlReader pageReader = reader.ReadSubtree())
             {
-                case "title":
-                    ai.Title = reader.ReadString();
-                    break;
-                case "timestamp":
-                    ai.Timestamp = reader.ReadString();
-                    break;
-                case "restrictions":
-                    ai.Restrictions = reader.ReadString();
-                    break;
-                case "text":
-                    ai.Text = reader.ReadString();
-                    break;
+                pageReader.Read();
+
+                while (Run && !pageReader.EOF)
+                {
+                    if (pageReader.NodeType == XmlNodeType.Element)
+                    {
+                        switch (pageReader.LocalName)
+                        {
+                            case "title":
+                                ai.Title =
+                                    pageReader.ReadElementContentAsString();
+                                continue;
+
+                            case "ns" when pageReader.Depth == 1:
+                                string namespaceValue =
+                                    pageReader.ReadElementContentAsString();
+
+                                if (int.TryParse(namespaceValue, out int namespaceId))
+                                {
+                                    ai.NamespaceId = namespaceId;
+                                }
+
+                                continue;
+
+                            case "timestamp":
+                                ai.Timestamp =
+                                    pageReader.ReadElementContentAsString();
+                                continue;
+
+                            case "restrictions":
+                                ai.Restrictions =
+                                    pageReader.ReadElementContentAsString();
+                                continue;
+
+                            case "text":
+                                ai.Text =
+                                    pageReader.ReadElementContentAsString();
+                                continue;
+                        }
+                    }
+
+                    pageReader.Read();
+                }
             }
+
+            if (!Run)
+                return null;
+
+            if (ai.IsFullyRead)
+                return ai;
         }
 
-        return ai.IsFullyRead ? ai : null;
+        return null;
     }
 
     private void SecondaryThread()

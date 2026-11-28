@@ -201,8 +201,8 @@ public class CountWords : Scan
 }
 
 /// <summary>
-/// Determines whether the article belongs to one of
-/// the selected namespaces.
+/// Returns whether the article belongs to one of
+/// the specified namespaces.
 /// </summary>
 public class CheckNamespace : Scan
 {
@@ -215,8 +215,10 @@ public class CheckNamespace : Scan
 
     public override bool Check(ArticleInfo article)
     {
-        return Namespaces.Contains(
-            Namespace.Determine(article.Title));
+        int namespaceId = article.NamespaceId ??
+            Namespace.Determine(article.Title);
+
+        return Namespaces.Contains(namespaceId);
     }
 }
 
