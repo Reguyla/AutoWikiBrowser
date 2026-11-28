@@ -70,11 +70,35 @@ public class MainProcess
     public bool IsCancellationRequested =>
         _cancellationRequested;
 
+    /// <summary>
+    /// Indicates whether startup has been requested for this
+    /// scanner instance.
+    /// </summary>
+    public bool HasStarted =>
+        Volatile.Read(ref _startRequested) != 0;
+
+    /// <summary>
+    /// Indicates whether the scanner has finalized
+    /// its processing result.
+    /// </summary>
+    public bool IsCompleted
+    {
+        get
+        {
+            lock (_lifecycleLock)
+            {
+                return CompletionResult is not null;
+            }
+        }
+    }
+
     public CrossThreadQueue<string> OutputQueue;
 
     private readonly string FileName;
     private readonly string From = string.Empty;
-    private Stream stream;
+    private Stream? stream;
+
+    private readonly object _streamLock = new();
 
     private readonly SendOrPostCallback SOPCstopped;
     private SynchronizationContext? Context;
@@ -98,6 +122,10 @@ public class MainProcess
     private Exception? _primaryException;
 
     private volatile bool _cancellationRequested;
+
+    private int _startRequested;
+
+    private readonly object _lifecycleLock = new();
 
     /// <summary>
     /// Gets the number of articles submitted for scanner evaluation.
@@ -149,29 +177,56 @@ public class MainProcess
     }
 
     /// <summary>
-    /// Gets the percentage of scan complete, ranging from 0 to 1
+    /// Gets the approximate percentage of the database dump
+    /// read by the scanner, ranging from 0 to 1.
     /// </summary>
     public double PercentageComplete
     {
         get
         {
-            try
+            lock (_streamLock)
             {
-                lock (ScanThread)
+                if (stream is null)
                 {
-                    if (stream == null)
-                        return 1; // scan complete
+                    return 1;
+                }
 
+                try
+                {
                     if (stream.Length == 0)
+                    {
                         return 0;
+                    }
 
-                    return (double)stream.Position / stream.Length;
+                    return Math.Clamp(
+                        (double)stream.Position / stream.Length,
+                        0.0,
+                        1.0);
+                }
+                catch (ObjectDisposedException)
+                {
+                    return 1;
                 }
             }
-            // ObjectDisposedException is still possible if we exited the main loop in Process() due to exception
-            catch (ObjectDisposedException) { } // ignore
+        }
+    }
 
-            return 1; // scan ended, probably in fire
+    /// <summary>
+    /// Releases the database dump stream and clears
+    /// the scanner's reference to it.
+    /// </summary>
+    private void DisposeStream()
+    {
+        lock (_streamLock)
+        {
+            try
+            {
+                stream?.Dispose();
+            }
+            finally
+            {
+                stream = null;
+            }
         }
     }
 
@@ -237,6 +292,28 @@ public class MainProcess
     }
 
     /// <summary>
+    /// Finalizes the scanner result while preventing
+    /// concurrent cancellation requests from changing
+    /// the completion state.
+    /// </summary>
+    private void FinalizeCompletionResult(
+        string articleTitle,
+        bool startArticleFound)
+    {
+        lock (_lifecycleLock)
+        {
+            if (CompletionResult is not null)
+            {
+                return;
+            }
+
+            CompletionResult = CreateCompletionResult(
+                articleTitle,
+                startArticleFound);
+        }
+    }
+
+    /// <summary>
     /// Reports scan completion through the captured synchronization
     /// context when available, or directly when running without one.
     /// </summary>
@@ -255,7 +332,8 @@ public class MainProcess
     private const int ThreadStopTimeoutMilliseconds = 5000;
 
     /// <summary>
-    /// Requests that the scan and secondary worker threads stop gracefully.
+    /// Requests that the scan and secondary worker threads
+    /// stop gracefully.
     /// </summary>
     public void Stop()
     {
@@ -264,44 +342,77 @@ public class MainProcess
             RequestStop();
         }
 
-        if (ScanThread != null &&
-            ScanThread.ManagedThreadId !=
-            Thread.CurrentThread.ManagedThreadId)
+        if (ScanThread is not null &&
+            CanJoinThread(ScanThread))
         {
-            ScanThread.Join(ThreadStopTimeoutMilliseconds);
+            ScanThread.Join(
+                ThreadStopTimeoutMilliseconds);
         }
 
         foreach (Thread thread in SecondaryThreads)
         {
-            if (thread.ManagedThreadId !=
-                Thread.CurrentThread.ManagedThreadId)
+            if (CanJoinThread(thread))
             {
-                thread.Join(ThreadStopTimeoutMilliseconds);
+                thread.Join(
+                    ThreadStopTimeoutMilliseconds);
             }
         }
     }
 
     /// <summary>
-    /// Requests cancellation without blocking the calling thread.
+    /// Requests cancellation without waiting for worker
+    /// threads to terminate.
+    /// Cancellation requests received after completion
+    /// are ignored.
     /// </summary>
     public void RequestStop()
     {
-        _cancellationRequested = true;
-        Run = false;
+        lock (_lifecycleLock)
+        {
+            if (CompletionResult is not null)
+            {
+                return;
+            }
+
+            _cancellationRequested = true;
+
+            SignalWorkerTermination();
+        }
+    }
+
+    /// <summary>
+    /// Signals all scanner workers to stop processing without
+    /// recording an explicit cancellation request.
+    /// </summary>
+    private void SignalWorkerTermination()
+    {
+        _run = false;
+    }
+
+    /// <summary>
+    /// Determines whether a worker thread has been started
+    /// and can safely be joined.
+    /// </summary>
+    private static bool CanJoinThread(Thread thread)
+    {
+        return thread.ManagedThreadId !=
+            Thread.CurrentThread.ManagedThreadId
+            && (thread.ThreadState &
+                System.Threading.ThreadState.Unstarted) == 0;
     }
 
     /// <summary>
     /// Stops secondary workers and waits for all active
     /// article processing to finish.
+    /// Safely handles workers that have not yet been started.
     /// </summary>
     private void StopSecondaryWorkers()
     {
-        Run = false;
+        SignalWorkerTermination();
 
         foreach (Thread thread in SecondaryThreads)
         {
-            if (thread.ManagedThreadId !=
-                Thread.CurrentThread.ManagedThreadId)
+            if (CanJoinThread(thread))
             {
                 thread.Join();
             }
@@ -313,41 +424,105 @@ public class MainProcess
     /// <summary>
     /// Initializes and starts the database scanner
     /// and its secondary worker threads.
+    /// Each scanner instance can only be started once.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// Startup has already been requested for this scanner instance.
+    /// </exception>
     public void Start()
     {
-        Context = SynchronizationContext.Current;
-
-        ScanThread = new Thread(Process)
+        if (Interlocked.CompareExchange(
+            ref _startRequested,
+            1,
+            0) != 0)
         {
-            Name = "DB Scanner thread",
-            IsBackground = true,
-            Priority = mPriority
-        };
+            throw new InvalidOperationException(
+                "This database scanner instance has already been started.");
+        }
 
-        // Initialize all secondary workers before starting processing.
-        for (int i = 0; i < ProcessorCount - 1; i++)
+        try
         {
-            Thread thr = new Thread(SecondaryThread)
+            Context = SynchronizationContext.Current;
+
+            ScanThread = new Thread(Process)
             {
-                Name = "DB Scanner thread #" + (i + 2),
+                Name = "DB Scanner thread",
                 IsBackground = true,
                 Priority = mPriority
             };
 
-            SecondaryThreads.Add(thr);
+            // Initialize all secondary workers before
+            // starting processing.
+            for (int i = 0; i < ProcessorCount - 1; i++)
+            {
+                Thread thr = new Thread(SecondaryThread)
+                {
+                    Name = "DB Scanner thread #" + (i + 2),
+                    IsBackground = true,
+                    Priority = mPriority
+                };
+
+                SecondaryThreads.Add(thr);
+            }
+
+            // Start secondary workers before the primary scanner
+            // begins reading and queuing articles.
+            _scanStopwatch.Start();
+
+            foreach (Thread thread in SecondaryThreads)
+            {
+                thread.Start();
+            }
+
+            ScanThread.Start();
         }
-
-        // Start secondary workers before the primary scanner
-        // begins reading and queuing articles.
-        _scanStopwatch.Start();
-
-        foreach (Thread thread in SecondaryThreads)
+        catch (Exception ex)
         {
-            thread.Start();
-        }
+            try
+            {
+                HandleStartupFailure(ex);
+            }
+            catch (Exception cleanupException)
+            {
+                // Preserve the original startup exception while
+                // retaining additional cleanup failure information.
+                ex.Data["DatabaseScannerCleanupException"] =
+                    cleanupException;
+            }
 
-        ScanThread.Start();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Releases scanner resources when thread initialization
+    /// or startup fails.
+    /// </summary>
+    private void HandleStartupFailure(Exception exception)
+    {
+        _primaryException = exception;
+
+        SignalWorkerTermination();
+
+        try
+        {
+            StopSecondaryWorkers();
+        }
+        finally
+        {
+            try
+            {
+                DisposeStream();
+            }
+            finally
+            {
+                _scanStopwatch.Stop();
+
+                FinalizeCompletionResult(
+                    string.Empty,
+                    string.IsNullOrEmpty(From));
+            }
+        }
     }
 
     private void ScanArticle(ArticleInfo ai)
@@ -388,7 +563,9 @@ public class MainProcess
 
         try
         {
-            using (XmlReader reader = DatabaseDumpReader.CreateReader(stream))
+            using (XmlReader reader = DatabaseDumpReader.CreateReader(
+                stream ?? throw new InvalidOperationException(
+                    "The database dump stream is not available.")))
 
             {
 
@@ -442,7 +619,7 @@ public class MainProcess
                     {
                         lock (_secondaryProcessingLock)
                         {
-                            Run = false;
+                            SignalWorkerTermination();
                         }
                     }
                 }
@@ -452,22 +629,26 @@ public class MainProcess
         {
             _primaryException = ex;
 
-            Run = false;
+            SignalWorkerTermination();
         }
         finally
         {
             StopSecondaryWorkers();
 
+            try
+            {
+                DisposeStream();
+            }
+            catch (Exception ex)
+            {
+                _primaryException ??= ex;
+            }
+
             _scanStopwatch.Stop();
 
-            CompletionResult = CreateCompletionResult(
+            FinalizeCompletionResult(
                 articleTitle,
                 startArticleFound);
-
-            lock (ScanThread)
-            {
-                stream = null;
-            }
 
             try
             {
@@ -516,7 +697,7 @@ public class MainProcess
                 null);
 
             // Request termination of the entire scan.
-            Run = false;
+            SignalWorkerTermination();
         }
     }
 
@@ -529,9 +710,21 @@ public class MainProcess
     /// </summary>
     private volatile bool _run = true;
 
+    /// <summary>
+    /// Indicates whether scanner workers should continue processing.
+    /// This property does not indicate whether the scan was
+    /// explicitly cancelled or has completed.
+    /// </summary>
+    /// <remarks>
+    /// Use RequestStop to request cancellation.
+    /// Use CompletionResult to determine the final scan outcome.
+    /// </remarks>
     public bool Run
     {
         get => _run;
+
+        // TODO: LEGACY-REMOVAL - Remove the public setter
+        // once all scanner callers use the lifecycle methods.
         set => _run = value;
     }
 
