@@ -43,19 +43,21 @@ public class IsNotRedirect : Scan
     }
 }
 
-//TODO:Update TextContains etc to use Inheritors of IArticleComparer
+// TODO: Evaluate migrating text and title comparison
+// scanners to shared IArticleComparer implementations.
 
 /// <summary>
-/// Returns whether the article matches the provided regexes
+/// Determines whether the article text matches all
+/// of the supplied regular expressions.
 /// </summary>
 public class TextContainsRegex : Scan
 {
+    private readonly Regex[] Contains;
+
     public TextContainsRegex(params Regex[] containsR)
     {
-        Contains = containsR;
+        Contains = containsR.ToArray();
     }
-
-    private readonly Regex[] Contains;
 
     public override bool Check(ArticleInfo article)
     {
@@ -126,18 +128,18 @@ public class CountCharacters : Scan
 
     private readonly MoreLessThan M;
     private readonly int Test;
-    private int Actual;
 
     public override bool Check(ArticleInfo article)
     {
-        Actual = article.Text.Length;
+        int actual = article.Text.Length;
 
         if (M == MoreLessThan.MoreThan)
-            return (Actual > Test);
-        if (M == MoreLessThan.LessThan)
-            return (Actual < Test);
+            return actual > Test;
 
-        return (Actual == Test);
+        if (M == MoreLessThan.LessThan)
+            return actual < Test;
+
+        return actual == Test;
     }
 }
 
@@ -154,17 +156,19 @@ public class CountLinks : Scan
 
     private readonly MoreLessThan M;
     private readonly int Test;
-    private int Actual;
 
     public override bool Check(ArticleInfo article)
     {
-        Actual = WikiRegexes.SimpleWikiLink.Matches(article.Text).Count;
+        int actual = WikiRegexes.SimpleWikiLink
+            .Matches(article.Text).Count;
 
         if (M == MoreLessThan.MoreThan)
-            return (Actual > Test);
+            return actual > Test;
+
         if (M == MoreLessThan.LessThan)
-            return (Actual < Test);
-        return (Actual == Test);
+            return actual < Test;
+
+        return actual == Test;
     }
 }
 
@@ -181,35 +185,38 @@ public class CountWords : Scan
 
     private readonly MoreLessThan M;
     private readonly int Test;
-    private int Actual;
 
     public override bool Check(ArticleInfo article)
     {
-        Actual = Tools.WordCount(article.Text);
+        int actual = Tools.WordCount(article.Text);
 
         if (M == MoreLessThan.MoreThan)
-            return (Actual > Test);
+            return actual > Test;
+
         if (M == MoreLessThan.LessThan)
-            return (Actual < Test);
-        return (Actual == Test);
+            return actual < Test;
+
+        return actual == Test;
     }
 }
 
 /// <summary>
-/// Returns whether the article is in one of the specified Namespaces
+/// Determines whether the article belongs to one of
+/// the selected namespaces.
 /// </summary>
 public class CheckNamespace : Scan
 {
+    private readonly HashSet<int> Namespaces;
+
     public CheckNamespace(List<int> nameSpaces)
     {
-        Namespaces = nameSpaces;
+        Namespaces = new HashSet<int>(nameSpaces);
     }
-
-    private readonly List<int> Namespaces;
 
     public override bool Check(ArticleInfo article)
     {
-        return (Namespaces.Contains(Namespace.Determine(article.Title)));
+        return Namespaces.Contains(
+            Namespace.Determine(article.Title));
     }
 }
 
@@ -236,34 +243,37 @@ public class HasBadLinks : Scan
 }
 
 /// <summary>
-/// Returns whether the article has not got its title emboldened by BoldTitle
+/// Determines whether the article title requires bold formatting.
 /// </summary>
 public class HasNoBoldTitle : Scan
 {
-    private readonly Parsers P = new Parsers();
-    private bool Skip;
-
     public override bool Check(ArticleInfo article)
     {
-        P.BoldTitle(article.Text, article.Title, out Skip);
+        Parsers parser = new();
 
-        return !Skip;
+        parser.BoldTitle(
+            article.Text,
+            article.Title,
+            out bool skip);
+
+        return !skip;
     }
 }
 
 /// <summary>
-/// Returns whether CiteTemplateDates fixed something in the article
+/// Determines whether citation template dates require correction.
 /// </summary>
 public class CiteTemplateDates : Scan
 {
-    private readonly Parsers P = new Parsers();
-    private bool Skip;
-
     public override bool Check(ArticleInfo article)
     {
-        P.CiteTemplateDates(article.Text, out Skip);
+        Parsers parser = new();
 
-        return !Skip;
+        parser.CiteTemplateDates(
+            article.Text,
+            out bool skip);
+
+        return !skip;
     }
 }
 
@@ -281,18 +291,22 @@ public class ReorderReferences : Scan
 }
 
 /// <summary>
-/// Returns whether FixPeopleCategories did something (birth/death categories for living people altered)
+/// Determines whether the article requires corrections to
+/// birth, death or living people categories.
 /// </summary>
 public class PeopleCategories : Scan
 {
-    private readonly Parsers P = new Parsers();
-    private bool Skip;
-
     public override bool Check(ArticleInfo article)
     {
-        P.FixPeopleCategories(article.Text, article.Title, false, out Skip);
+        Parsers parser = new();
 
-        return !Skip;
+        parser.FixPeopleCategories(
+            article.Text,
+            article.Title,
+            false,
+            out bool skip);
+
+        return !skip;
     }
 }
 
@@ -310,18 +324,20 @@ public class UnbalancedBrackets : Scan
 }
 
 /// <summary>
-/// Returns whether the article has html entities
+/// Determines whether the article contains HTML entities
+/// that can be converted to Unicode characters.
 /// </summary>
 public class HasHTMLEntities : Scan
 {
-    private readonly Parsers P = new Parsers();
-    private bool Skip;
-
     public override bool Check(ArticleInfo article)
     {
-        P.Unicodify(article.Text, out Skip);
+        Parsers parser = new();
 
-        return !Skip;
+        parser.Unicodify(
+            article.Text,
+            out bool skip);
+
+        return !skip;
     }
 }
 
@@ -347,17 +363,19 @@ public class HasSimpleLinks : Scan
 }
 
 /// <summary>
-///
+/// Determines whether the article contains section headings
+/// that require correction.
 /// </summary>
 public class HasSectionError : Scan
 {
-    private bool Skip = true;
-
     public override bool Check(ArticleInfo article)
     {
-        Parsers.FixHeadings(article.Text, article.Title, out Skip);
+        Parsers.FixHeadings(
+            article.Text,
+            article.Title,
+            out bool skip);
 
-        return !Skip;
+        return !skip;
     }
 }
 
@@ -386,16 +404,25 @@ public class MissingDefaultsort : Scan
     }
 }
 
+// TODO: Introduce read-only typo detection that
+// shares compiled rules without modifying correction statistics.
 /// <summary>
-/// Returns whether the article has typo's that AWB would fix
+/// Determines whether an article contains correctable
+/// regular expression typos.
 /// </summary>
 public class Typo : Scan
 {
-    private readonly RegExTypoFix Retf = new RegExTypoFix(false);
+    private readonly RegExTypoFix Retf = new(false);
+    private readonly object _syncRoot = new();
 
     public override bool Check(ArticleInfo article)
     {
-        return Retf.DetectTypo(article.Text, article.Title);
+        lock (_syncRoot)
+        {
+            return Retf.DetectTypo(
+                article.Text,
+                article.Title);
+        }
     }
 }
 
