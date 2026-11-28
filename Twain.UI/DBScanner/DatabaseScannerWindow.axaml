@@ -349,8 +349,8 @@
                               SelectedIndex="0"
                               Width="120">
                         <ComboBoxItem Content="not counted" />
-                        <ComboBoxItem Content="at least" />
-                        <ComboBoxItem Content="at most" />
+                        <ComboBoxItem Content="more than" />
+                        <ComboBoxItem Content="less than" />
                     </ComboBox>
 
                     <NumericUpDown Grid.Row="0"
@@ -374,8 +374,8 @@
                               SelectedIndex="0"
                               Width="120">
                         <ComboBoxItem Content="not counted" />
-                        <ComboBoxItem Content="at least" />
-                        <ComboBoxItem Content="at most" />
+                        <ComboBoxItem Content="more than" />
+                        <ComboBoxItem Content="less than" />
                     </ComboBox>
 
                     <NumericUpDown Grid.Row="1"
@@ -398,8 +398,8 @@
                               SelectedIndex="0"
                               Width="120">
                         <ComboBoxItem Content="not counted" />
-                        <ComboBoxItem Content="at least" />
-                        <ComboBoxItem Content="at most" />
+                        <ComboBoxItem Content="more than" />
+                        <ComboBoxItem Content="less than" />
                     </ComboBox>
 
                     <NumericUpDown Grid.Row="2"
@@ -489,7 +489,7 @@
                     <TabControl Grid.Row="1" Classes="twain-tabs">
                         <TabItem Classes="twain-tab" Header="Articles">
                             <Grid Margin="{DynamicResource TwainContentPadding}"
-                                  RowDefinitions="Auto,*,Auto,Auto"
+                                  RowDefinitions="Auto,*,Auto"
                                   RowSpacing="{DynamicResource TwainSpacingMedium}">
                                 <TextBlock Grid.Row="0"
                                            Text="Articles matching the selected scan criteria."
@@ -501,27 +501,7 @@
                                          MinHeight="120"
                                          SelectionMode="Multiple" />
 
-                                <!-- Scan status is independent of result-list actions. -->
-                                <Grid Grid.Row="2"
-                                      ColumnDefinitions="Auto,*,Auto"
-                                      ColumnSpacing="{DynamicResource TwainSpacingMedium}">
-                                    <TextBlock Grid.Column="0"
-                                               Name="ResultCountTextBlock"
-                                               Text="0 matches"
-                                               VerticalAlignment="Center" />
-                                    <ProgressBar Grid.Column="1"
-                                                 Name="ScanProgressBar"
-                                                 Minimum="0"
-                                                 Maximum="100"
-                                                 Value="0"
-                                                 VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="2"
-                                               Name="ProgressTextBlock"
-                                               Text="0%"
-                                               VerticalAlignment="Center" />
-                                </Grid>
-
-                                <Border Grid.Row="3"
+                                <Border Grid.Row="2"
                                         BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
                                         BorderThickness="0,1,0,0"
                                         Padding="0,10,0,0">
@@ -577,6 +557,7 @@
                                                            IsEnabled="False" />
                                             <CheckBox Name="WikiAlphabeticalHeaderCheckBox"
                                                       Content="Alphabetical headers"
+                                                       IsCheckedChanged="WikiAlphabeticalHeaderCheckBox_IsCheckedChanged"
                                                       Margin="0,0,16,8" />
                                             <CheckBox Name="WikiNumberedListCheckBox"
                                                       Content="Numbered list"
@@ -635,8 +616,29 @@
                 BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="0,12,0,0">
+        <StackPanel Spacing="8">
+            <TextBlock Name="ScanStatusTextBlock" Text="Select a database dump." TextWrapping="Wrap" />
+            <TextBlock Name="ScanStatisticsTextBlock" />
+            <Grid 
+                                      ColumnDefinitions="Auto,*,Auto"
+                                      ColumnSpacing="{DynamicResource TwainSpacingMedium}">
+                                    <TextBlock Grid.Column="0"
+                                               Name="ResultCountTextBlock"
+                                               Text="0 matches"
+                                               VerticalAlignment="Center" />
+                                    <ProgressBar Grid.Column="1"
+                                                 Name="ScanProgressBar"
+                                                 Minimum="0"
+                                                 Maximum="100"
+                                                 Value="0"
+                                                 VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2"
+                                               Name="ProgressTextBlock"
+                                               Text="0%"
+                                               VerticalAlignment="Center" />
+                                </Grid>
         <Grid
-              ColumnDefinitions="Auto,Auto,*,Auto,Auto"
+              ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto"
               ColumnSpacing="{DynamicResource TwainSpacingSmall}"
               Margin="0,12,0,0">
 
@@ -668,7 +670,9 @@
                     Name="StartButton"
                     Content="Start"
                     Click="StartButton_Click" />
+            <Button Grid.Column="5" Classes="twain-command-button" Content="Close" Click="CloseButton_Click" />
         </Grid>
+        </StackPanel>
         </Border>
 
     </Grid>

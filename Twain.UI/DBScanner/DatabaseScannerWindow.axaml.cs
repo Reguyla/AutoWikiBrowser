@@ -3,6 +3,8 @@ using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -20,11 +22,9 @@ namespace Twain.UI.DBScanner;
 public partial class DatabaseScannerWindow : Window
 {
     private MainProcess? _mainProcess;
-    private bool _manualStop;
-    private bool _resultLimitReached;
-
-    private readonly CrossThreadQueue<string> _outputQueue =
-        new();
+    private bool _busy;
+    private bool _closeRequested;
+    private readonly ObservableCollection<string> _results = new();
 
     private readonly DispatcherTimer _progressTimer;
 
@@ -37,6 +37,14 @@ public partial class DatabaseScannerWindow : Window
     public DatabaseScannerWindow()
     {
         InitializeComponent();
+        ResultsListBox.ItemsSource = _results;
+        Closing += (_, e) =>
+        {
+            if (_mainProcess is null && !_busy) return;
+            e.Cancel = true;
+            _closeRequested = true;
+            RequestCancellation();
+        };
 
         LengthComparisonComboBox.SelectionChanged +=
             LengthComparisonComboBox_SelectionChanged;
@@ -56,41 +64,15 @@ public partial class DatabaseScannerWindow : Window
         _progressTimer.Tick += ProgressTimer_Tick;
     }
 
-    private void ProgressTimer_Tick(
-        object? sender,
-        EventArgs e)
+    private void ProgressTimer_Tick(object? sender, EventArgs e)
     {
-        DrainOutputQueue();
-
-        if (_mainProcess is null)
-            return;
-
-        int matchCount =
-            ResultsListBox.ItemCount;
-
-        int resultLimit =
-            (int)(ResultLimitNumericUpDown.Value ?? 30000);
-
-        double progress =
-            DatabaseScannerProcessor.CalculateProgress(
-                matchCount,
-                resultLimit,
-                _mainProcess.PercentageComplete);
-
-        double percentage =
-            progress * 100;
-
-        ScanProgressBar.Value =
-            percentage;
-
-        ProgressTextBlock.Text =
-            $"{percentage:0}%";
-
-        if (matchCount >= resultLimit)
-        {
-            _resultLimitReached = true;
-            _mainProcess.Stop();
-        }
+        if (_mainProcess is not MainProcess scanner) return;
+        DrainOutputQueue(scanner, 2000);
+        double progress = DatabaseScannerProcessor.CalculateProgress(
+            scanner.MatchesFound, scanner.ResultLimit, scanner.PercentageComplete);
+        ScanProgressBar.Value = Math.Min(99.9, progress * 100);
+        ProgressTextBlock.Text = $"{ScanProgressBar.Value:0.0}%";
+        ScanStatisticsTextBlock.Text = $"{scanner.ArticlesScanned:N0} scanned | {scanner.MatchesFound:N0} matches | {scanner.ElapsedTime:hh\\:mm\\:ss}";
     }
 
     private void ArticleContainsCheckBox_IsCheckedChanged(
@@ -260,7 +242,7 @@ public partial class DatabaseScannerWindow : Window
                DateFromPicker.SelectedDate ?? DateTime.MinValue,
 
             DateTo =
-               DateToPicker.SelectedDate ?? DateTime.MaxValue,
+               EndOfDay(DateToPicker.SelectedDate),
 
             CheckProtection =
                 CheckProtectionCheckBox.IsChecked == true,
@@ -341,7 +323,8 @@ public partial class DatabaseScannerWindow : Window
                 options.IgnoreComments,
                 options.StartFrom)
             {
-                OutputQueue = _outputQueue
+                ResultLimit = options.ResultLimit,
+                Message = false
             };
 
         return mainProcess;
@@ -351,139 +334,192 @@ public partial class DatabaseScannerWindow : Window
     object? sender,
     Avalonia.Interactivity.RoutedEventArgs e)
     {
-        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files =
-            await StorageProvider.OpenFilePickerAsync(
-                new Avalonia.Platform.Storage.FilePickerOpenOptions
-                {
-                    Title = "Open MediaWiki XML database dump",
-                    AllowMultiple = false,
-                    FileTypeFilter =
-                    [
-                        new Avalonia.Platform.Storage.FilePickerFileType(
-                        "XML database dump")
-                    {
-                        Patterns = ["*.xml"]
-                    }
-                    ]
-                });
-
-        if (files.Count == 0)
-            return;
-
-        string? fileName =
-            files[0].TryGetLocalPath();
-
-        if (string.IsNullOrEmpty(fileName))
-            return;
-
-        FileInfo fileInfo =
-            new(fileName);
-
-        if (!fileInfo.Exists ||
-            fileInfo.Length == 0)
+        if (_busy) return;
+        _busy = true;
+        StartButton.IsEnabled = false;
+        try
         {
-            return;
+            IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files =
+                await StorageProvider.OpenFilePickerAsync(
+                    new Avalonia.Platform.Storage.FilePickerOpenOptions
+                    {
+                        Title = "Open MediaWiki XML database dump",
+                        AllowMultiple = false,
+                        FileTypeFilter =
+                        [
+                            new Avalonia.Platform.Storage.FilePickerFileType(
+                            "XML database dump")
+                        {
+                            Patterns = ["*.xml"]
+                        }
+                        ]
+                    });
+
+            if (files.Count == 0)
+                return;
+
+            string? fileName =
+                files[0].TryGetLocalPath();
+
+            if (string.IsNullOrEmpty(fileName))
+                throw new IOException("Select a local XML file.");
+
+            FileInfo fileInfo =
+                new(fileName);
+
+            if (!fileInfo.Exists ||
+                fileInfo.Length == 0)
+            {
+                throw new IOException("The selected dump is missing or empty.");
+            }
+
+            DatabaseDumpMetadata metadata =
+                await Task.Run(() => DatabaseScannerProcessor.ReadDumpMetadata(fileName));
+            DumpLocationTextBox.Text = fileName;
+            ScanStatusTextBlock.Text = "Dump loaded.";
+            if (Uri.TryCreate(metadata.BaseUrl, UriKind.Absolute, out Uri? uri) &&
+                !string.Equals(uri.Host, Variables.Host, StringComparison.OrdinalIgnoreCase))
+                ScanStatusTextBlock.Text = "Warning: dump project differs from the current wiki. Check namespace settings.";
+
+            DumpSiteNameTextBox.Text =
+                metadata.SiteName;
+
+            DumpBaseUrlTextBox.Text =
+                metadata.BaseUrl;
+
+            DumpGeneratorTextBox.Text =
+                metadata.Generator;
+
+            DumpCaseTextBox.Text =
+                metadata.Case;
+
         }
-
-        DumpLocationTextBox.Text = fileName;
-
-        DatabaseDumpMetadata metadata =
-            DatabaseScannerProcessor.ReadDumpMetadata(fileName);
-
-        DumpSiteNameTextBox.Text =
-            metadata.SiteName;
-
-        DumpBaseUrlTextBox.Text =
-            metadata.BaseUrl;
-
-        DumpGeneratorTextBox.Text =
-            metadata.Generator;
-
-        DumpCaseTextBox.Text =
-            metadata.Case;
+        catch (Exception ex)
+        {
+            ScanStatusTextBlock.Text = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            StartButton.IsEnabled = _mainProcess is null || !_mainProcess.IsCancellationRequested;
+            if (_closeRequested && _mainProcess is null) Close();
+        }
     }
 
-    private void MainProcess_Stopped()
+    private void CompleteScan(MainProcess scanner, DatabaseScanResult result)
     {
+        if (!ReferenceEquals(_mainProcess, scanner)) return;
         _progressTimer.Stop();
-
-        DrainOutputQueue();
-
-        if (!_manualStop &&
-            !_resultLimitReached)
+        DrainOutputQueue(scanner);
+        ScanStatisticsTextBlock.Text = $"{result.ArticlesScanned:N0} scanned | {result.MatchesFound:N0} matches | {result.ElapsedTime:hh\\:mm\\:ss}";
+        if (result.IsSuccessful || result.Reason == DatabaseScanCompletionReason.StartArticleNotFound)
         {
             ScanProgressBar.Value = 100;
             ProgressTextBlock.Text = "100%";
         }
-
+        ScanStatusTextBlock.Text = result.Reason switch
+        {
+            DatabaseScanCompletionReason.Completed => "Scan completed.",
+            DatabaseScanCompletionReason.ResultLimitReached => "Result limit reached.",
+            DatabaseScanCompletionReason.Cancelled => "Scan cancelled.",
+            DatabaseScanCompletionReason.StartArticleNotFound => "Starting article not found.",
+            _ => $"Scan failed: {result.Error?.Message}"
+        };
         _mainProcess = null;
-
+        scanner.Dispose();
         SetScanningState(false);
+        if (_closeRequested) Close();
     }
 
-    private void DrainOutputQueue()
+    private void DrainOutputQueue(MainProcess scanner, int maximum = int.MaxValue)
     {
-        while (_outputQueue.Count > 0)
-        {
-            string articleTitle =
-                _outputQueue.Remove();
-
-            ResultsListBox.Items.Add(articleTitle);
-        }
-
-        int matchCount =
-            ResultsListBox.ItemCount;
-
-        ResultCountTextBlock.Text =
-            $"{matchCount} matches";
+        for (int i = 0; i < maximum && scanner.OutputQueue.TryRemove(out string title); i++)
+            _results.Add(title);
+        UpdateResultCount();
     }
 
-    private void StartButton_Click(
-        object? sender,
-        Avalonia.Interactivity.RoutedEventArgs e)
+    private void UpdateResultCount() => ResultCountTextBlock.Text = $"{_results.Count:N0} matches";
+
+    private static DateTime EndOfDay(DateTime? date) => date is null || date.Value.Date == DateTime.MaxValue.Date
+        ? DateTime.MaxValue : date.Value.Date.AddDays(1).AddTicks(-1);
+
+    private void RequestCancellation()
     {
-        if (_mainProcess is not null)
+        if (_mainProcess is null) return;
+        _mainProcess.RequestStop();
+        StartButton.IsEnabled = false;
+        ScanStatusTextBlock.Text = "Stopping scan...";
+    }
+
+    private void CloseButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Close();
+
+    private void StartButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_mainProcess is not null) { RequestCancellation(); return; }
+        if (_busy) return;
+        MainProcess? scanner = null;
+        try
         {
-            _manualStop = true;
-            _mainProcess.Stop();
-            return;
+            DatabaseScannerOptions options = CreateOptions();
+            if (string.IsNullOrWhiteSpace(options.FileName))
+                throw new InvalidOperationException("Select a database dump first.");
+            if (options.SearchDates && options.DateFrom > options.DateTo)
+                throw new InvalidOperationException("The starting date must precede the ending date.");
+            _busy = true;
+            SetScanningState(true);
+            StartButton.IsEnabled = false;
+            ScanStatusTextBlock.Text = "Preparing scan...";
+            scanner = CreateMainProcess(options);
+            if (_closeRequested) { scanner.Dispose(); return; }
+            _results.Clear();
+            UpdateResultCount();
+            WikiListTextBox.Text = string.Empty;
+            ScanProgressBar.Value = 0;
+            ProgressTextBlock.Text = "0%";
+            ScanStatisticsTextBlock.Text = string.Empty;
+            _mainProcess = scanner;
+            MainProcess activeScanner = scanner;
+            scanner.ScanCompleted += result => Dispatcher.UIThread.Post(() => CompleteScan(activeScanner, result));
+            scanner.Start();
+            ScannerTabs.SelectedIndex = ScannerTabs.ItemCount - 1;
+            ScanStatusTextBlock.Text = "Scanning...";
+            StartButton.IsEnabled = true;
+            _progressTimer.Start();
         }
-
-        DatabaseScannerOptions options =
-            CreateOptions();
-
-        if (string.IsNullOrWhiteSpace(options.FileName))
-            return;
-
-        ResultsListBox.Items.Clear();
-        ResultCountTextBlock.Text = "0 matches";
-        ScanProgressBar.Value = 0;
-        ProgressTextBlock.Text = "0%";
-
-        _mainProcess =
-            CreateMainProcess(options);
-
-        _mainProcess.StoppedEvent += MainProcess_Stopped;
-
-        SetScanningState(true);
-
-        _progressTimer.Start();
-        _mainProcess.Start();
+        catch (Exception ex)
+        {
+            _progressTimer.Stop();
+            _mainProcess = null;
+            scanner?.Dispose();
+            ScanStatusTextBlock.Text = $"Unable to start scan: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+            if (_mainProcess is null)
+            {
+                SetScanningState(false);
+                if (_closeRequested) Close();
+            }
+        }
     }
 
     private void SetScanningState(bool isScanning)
     {
-        ScannerTabs.IsEnabled = !isScanning;
-
+        foreach (TabItem tab in ScannerTabs.Items.OfType<TabItem>())
+            if (tab.Content is Control content && tab.Header?.ToString() != "Results")
+                content.IsEnabled = !isScanning;
         DumpLocationTextBox.IsEnabled = !isScanning;
         BrowseButton.IsEnabled = !isScanning;
         StartFromTextBox.IsEnabled = !isScanning;
         IgnoreRedirectsCheckBox.IsEnabled = !isScanning;
         PriorityComboBox.IsEnabled = !isScanning;
         ResultLimitNumericUpDown.IsEnabled = !isScanning;
-
-        StartButton.Content =
-            isScanning ? "Stop" : "Start";
+        ResetButton.IsEnabled = FilterButton.IsEnabled = !isScanning;
+        ClearResultsButton.IsEnabled = RemoveSelectedButton.IsEnabled = !isScanning;
+        SaveResultsButton.IsEnabled = GenerateWikiListButton.IsEnabled = !isScanning;
+        StartButton.Content = isScanning ? "Stop" : "Start";
+        StartButton.IsEnabled = true;
     }
 
     private void ResetButton_Click(
@@ -566,7 +602,7 @@ public partial class DatabaseScannerWindow : Window
     object? sender,
     Avalonia.Interactivity.RoutedEventArgs e)
     {
-        ResultsListBox.Items.Clear();
+        _results.Clear();
 
         ResultCountTextBlock.Text = "0 matches";
     }
@@ -575,42 +611,59 @@ public partial class DatabaseScannerWindow : Window
     object? sender,
     Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (ResultsListBox.ItemCount == 0)
-            return;
+        if (_busy) return;
+        _busy = true;
+        StartButton.IsEnabled = false;
+        try
+        {
+            if (ResultsListBox.ItemCount == 0)
+                return;
 
-        Avalonia.Platform.Storage.IStorageFile? file =
-            await StorageProvider.SaveFilePickerAsync(
-                new Avalonia.Platform.Storage.FilePickerSaveOptions
-                {
-                    Title = "Save article list",
-                    SuggestedFileName = "DatabaseScannerResults.txt",
-                    DefaultExtension = "txt",
-                    FileTypeChoices =
-                    [
-                        new Avalonia.Platform.Storage.FilePickerFileType(
-                        "Text file")
+            Avalonia.Platform.Storage.IStorageFile? file =
+                await StorageProvider.SaveFilePickerAsync(
+                    new Avalonia.Platform.Storage.FilePickerSaveOptions
                     {
-                        Patterns = ["*.txt"]
-                    }
-                    ]
-                });
+                        Title = "Save article list",
+                        SuggestedFileName = "DatabaseScannerResults.txt",
+                        DefaultExtension = "txt",
+                        FileTypeChoices =
+                        [
+                            new Avalonia.Platform.Storage.FilePickerFileType(
+                            "Text file")
+                        {
+                            Patterns = ["*.txt"]
+                        }
+                        ]
+                    });
 
-        if (file is null)
-            return;
+            if (file is null)
+                return;
 
-        string? fileName =
-            file.TryGetLocalPath();
+            string? fileName =
+                file.TryGetLocalPath();
 
-        if (string.IsNullOrEmpty(fileName))
-            return;
+            if (string.IsNullOrEmpty(fileName))
+                return;
 
-        IEnumerable<string> results =
-            ResultsListBox.Items
-                .OfType<string>();
+            IEnumerable<string> results =
+                ResultsListBox.Items
+                    .OfType<string>();
 
-        File.WriteAllLines(
-            fileName,
-            results);
+            File.WriteAllLines(
+                fileName,
+                results);
+
+        }
+        catch (Exception ex)
+        {
+            ScanStatusTextBlock.Text = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            StartButton.IsEnabled = _mainProcess is null || !_mainProcess.IsCancellationRequested;
+            if (_closeRequested && _mainProcess is null) Close();
+        }
     }
 
     private void RemoveSelectedButton_Click(
@@ -625,7 +678,7 @@ public partial class DatabaseScannerWindow : Window
 
         foreach (object? item in selectedItems)
         {
-            ResultsListBox.Items.Remove(item);
+            if (item is string title) _results.Remove(title);
         }
 
         int matchCount =
@@ -639,46 +692,80 @@ public partial class DatabaseScannerWindow : Window
     object? sender,
     Avalonia.Interactivity.RoutedEventArgs e)
     {
-        List<string> selectedItems =
-            ResultsListBox.SelectedItems?
-                .OfType<string>()
-                .ToList()
-            ?? [];
+        if (_busy) return;
+        _busy = true;
+        StartButton.IsEnabled = false;
+        try
+        {
+            List<string> selectedItems =
+                ResultsListBox.SelectedItems?
+                    .OfType<string>()
+                    .ToList()
+                ?? [];
 
-        if (selectedItems.Count == 0)
-            return;
+            if (selectedItems.Count == 0)
+                return;
 
-        string text =
-            string.Join(
-                Environment.NewLine,
-                selectedItems);
+            string text =
+                string.Join(
+                    Environment.NewLine,
+                    selectedItems);
 
-        Avalonia.Input.Platform.IClipboard? clipboard =
-            TopLevel.GetTopLevel(this)?.Clipboard;
+            Avalonia.Input.Platform.IClipboard? clipboard =
+                TopLevel.GetTopLevel(this)?.Clipboard;
 
-        if (clipboard is null)
-            return;
+            if (clipboard is null)
+                return;
 
-        await clipboard.SetTextAsync(text);
+            await clipboard.SetTextAsync(text);
+
+        }
+        catch (Exception ex)
+        {
+            ScanStatusTextBlock.Text = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            StartButton.IsEnabled = _mainProcess is null || !_mainProcess.IsCancellationRequested;
+            if (_closeRequested && _mainProcess is null) Close();
+        }
     }
 
     private void GenerateWikiListButton_Click(
     object? sender,
     Avalonia.Interactivity.RoutedEventArgs e)
     {
-        List<Article> articles =
-            ResultsListBox.Items
-                .OfType<string>()
-                .Select(title => new Article(title))
-                .ToList();
+        if (_busy) return;
+        _busy = true;
+        StartButton.IsEnabled = false;
+        try
+        {
+            List<Article> articles =
+                ResultsListBox.Items
+                    .OfType<string>()
+                    .Select(title => new Article(title))
+                    .ToList();
 
-        WikiListTextBox.Text =
-            DatabaseScannerProcessor.CreateWikiList(
-                articles,
-                WikiNumberedListCheckBox.IsChecked == true,
-                WikiHeadingCheckBox.IsChecked == true,
-                (int)(WikiHeadingSpacingNumericUpDown.Value ?? 25),
-                WikiAlphabeticalHeaderCheckBox.IsChecked == true);
+            WikiListTextBox.Text =
+                DatabaseScannerProcessor.CreateWikiList(
+                    articles,
+                    WikiNumberedListCheckBox.IsChecked == true,
+                    WikiHeadingCheckBox.IsChecked == true,
+                    (int)(WikiHeadingSpacingNumericUpDown.Value ?? 25),
+                    WikiAlphabeticalHeaderCheckBox.IsChecked == true);
+
+        }
+        catch (Exception ex)
+        {
+            ScanStatusTextBlock.Text = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            StartButton.IsEnabled = _mainProcess is null || !_mainProcess.IsCancellationRequested;
+            if (_closeRequested && _mainProcess is null) Close();
+        }
     }
 
     private void WikiHeadingCheckBox_IsCheckedChanged(
@@ -687,6 +774,8 @@ public partial class DatabaseScannerWindow : Window
     {
         WikiHeadingSpacingNumericUpDown.IsEnabled =
             WikiHeadingCheckBox.IsChecked == true;
+        if (WikiHeadingCheckBox.IsChecked == true && WikiAlphabeticalHeaderCheckBox is not null)
+            WikiAlphabeticalHeaderCheckBox.IsChecked = false;
     }
 
     private void ClearWikiListButton_Click(
@@ -700,112 +789,167 @@ public partial class DatabaseScannerWindow : Window
         object? sender,
         Avalonia.Interactivity.RoutedEventArgs e)
     {
-        string text =
-            WikiListTextBox.Text ?? string.Empty;
+        if (_busy) return;
+        _busy = true;
+        StartButton.IsEnabled = false;
+        try
+        {
+            string text =
+                WikiListTextBox.Text ?? string.Empty;
 
-        if (string.IsNullOrEmpty(text))
-            return;
+            if (string.IsNullOrEmpty(text))
+                return;
 
-        var clipboard =
-            TopLevel.GetTopLevel(this)?.Clipboard;
+            var clipboard =
+                TopLevel.GetTopLevel(this)?.Clipboard;
 
-        if (clipboard is null)
-            return;
+            if (clipboard is null)
+                return;
 
-        await clipboard.SetTextAsync(text);
+            await clipboard.SetTextAsync(text);
+
+        }
+        catch (Exception ex)
+        {
+            ScanStatusTextBlock.Text = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            StartButton.IsEnabled = _mainProcess is null || !_mainProcess.IsCancellationRequested;
+            if (_closeRequested && _mainProcess is null) Close();
+        }
     }
 
     private async void SaveWikiListButton_Click(
     object? sender,
     Avalonia.Interactivity.RoutedEventArgs e)
     {
-        string text =
-            WikiListTextBox.Text ?? string.Empty;
+        if (_busy) return;
+        _busy = true;
+        StartButton.IsEnabled = false;
+        try
+        {
+            string text =
+                WikiListTextBox.Text ?? string.Empty;
 
-        if (string.IsNullOrEmpty(text))
-            return;
+            if (string.IsNullOrEmpty(text))
+                return;
 
-        Avalonia.Platform.Storage.IStorageFile? file =
-            await StorageProvider.SaveFilePickerAsync(
-                new Avalonia.Platform.Storage.FilePickerSaveOptions
-                {
-                    Title = "Save wiki list",
-                    SuggestedFileName = "DatabaseScannerWikiList.txt",
-                    DefaultExtension = "txt",
-                    FileTypeChoices =
-                    [
-                        new Avalonia.Platform.Storage.FilePickerFileType(
-                        "Text file")
+            Avalonia.Platform.Storage.IStorageFile? file =
+                await StorageProvider.SaveFilePickerAsync(
+                    new Avalonia.Platform.Storage.FilePickerSaveOptions
                     {
-                        Patterns = ["*.txt"]
-                    }
-                    ]
-                });
+                        Title = "Save wiki list",
+                        SuggestedFileName = "DatabaseScannerWikiList.txt",
+                        DefaultExtension = "txt",
+                        FileTypeChoices =
+                        [
+                            new Avalonia.Platform.Storage.FilePickerFileType(
+                            "Text file")
+                        {
+                            Patterns = ["*.txt"]
+                        }
+                        ]
+                    });
 
-        if (file is null)
-            return;
+            if (file is null)
+                return;
 
-        string? fileName =
-            file.TryGetLocalPath();
+            string? fileName =
+                file.TryGetLocalPath();
 
-        if (string.IsNullOrEmpty(fileName))
-            return;
+            if (string.IsNullOrEmpty(fileName))
+                return;
 
-        await File.WriteAllTextAsync(
-            fileName,
-            text);
+            await File.WriteAllTextAsync(
+                fileName,
+                text);
+
+        }
+        catch (Exception ex)
+        {
+            ScanStatusTextBlock.Text = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            StartButton.IsEnabled = _mainProcess is null || !_mainProcess.IsCancellationRequested;
+            if (_closeRequested && _mainProcess is null) Close();
+        }
     }
 
     private async void FilterButton_Click(
         object? sender,
         Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (!ResultsListBox.Items.OfType<string>().Any())
-            return;
+        if (_busy) return;
+        _busy = true;
+        StartButton.IsEnabled = false;
+        try
+        {
+            if (!ResultsListBox.Items.OfType<string>().Any())
+                return;
 
-        ListFilterWindow filterWindow =
-            new(_filterConfiguration);
+            ListFilterWindow filterWindow =
+                new(_filterConfiguration);
 
-        bool? result =
-            await filterWindow.ShowDialog<bool?>(this);
+            bool? result =
+                await filterWindow.ShowDialog<bool?>(this);
 
-        if (result != true)
-            return;
+            if (result != true)
+                return;
 
-        List<Article> articles =
-            ResultsListBox.Items
-                .OfType<string>()
-                .Select(title => new Article(title))
-                .ToList();
+            List<Article> articles =
+                ResultsListBox.Items
+                    .OfType<string>()
+                    .Select(title => new Article(title))
+                    .ToList();
 
-        List<Article> comparisonArticles =
-            _filterConfiguration.ComparisonArticleTitles
-                .Select(title => new Article(title))
-                .ToList();
+            List<Article> comparisonArticles =
+                _filterConfiguration.ComparisonArticleTitles
+                    .Select(title => new Article(title))
+                    .ToList();
 
-        List<Article> filteredArticles =
-            ArticleListFilterProcessor.Apply(
-                articles,
-                comparisonArticles,
-                _filterConfiguration.NamespaceIds,
-                _filterConfiguration.ContainsText,
-                _filterConfiguration.DoesNotContainText,
-                _filterConfiguration.FilterTitlesThatContain &&
-                    !string.IsNullOrEmpty(_filterConfiguration.ContainsText),
-                _filterConfiguration.FilterTitlesThatDoNotContain &&
-                    !string.IsNullOrEmpty(_filterConfiguration.DoesNotContainText),
-                _filterConfiguration.UseRegex,
-                _filterConfiguration.RemoveDuplicates,
-                comparisonArticles.Count > 0,
-                _filterConfiguration.ComparisonOperation,
-                _filterConfiguration.SortAscending);
+            List<Article> filteredArticles =
+                ArticleListFilterProcessor.Apply(
+                    articles,
+                    comparisonArticles,
+                    _filterConfiguration.NamespaceIds,
+                    _filterConfiguration.ContainsText,
+                    _filterConfiguration.DoesNotContainText,
+                    _filterConfiguration.FilterTitlesThatContain &&
+                        !string.IsNullOrEmpty(_filterConfiguration.ContainsText),
+                    _filterConfiguration.FilterTitlesThatDoNotContain &&
+                        !string.IsNullOrEmpty(_filterConfiguration.DoesNotContainText),
+                    _filterConfiguration.UseRegex,
+                    _filterConfiguration.RemoveDuplicates,
+                    comparisonArticles.Count > 0,
+                    _filterConfiguration.ComparisonOperation,
+                    _filterConfiguration.SortAscending);
 
-        ResultsListBox.ItemsSource =
-            filteredArticles
-                .Select(article => article.Name)
-                .ToList();
+            _results.Clear();
+            foreach (Article article in filteredArticles) _results.Add(article.Name);
+            WikiListTextBox.Text = string.Empty;
 
-        ResultCountTextBlock.Text =
-            $"{filteredArticles.Count} matches";
+            ResultCountTextBlock.Text =
+                $"{filteredArticles.Count} matches";
+
+        }
+        catch (Exception ex)
+        {
+            ScanStatusTextBlock.Text = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            StartButton.IsEnabled = _mainProcess is null || !_mainProcess.IsCancellationRequested;
+            if (_closeRequested && _mainProcess is null) Close();
+        }
+    }
+    private void WikiAlphabeticalHeaderCheckBox_IsCheckedChanged(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (WikiAlphabeticalHeaderCheckBox.IsChecked == true && WikiHeadingCheckBox is not null)
+            WikiHeadingCheckBox.IsChecked = false;
     }
 }
