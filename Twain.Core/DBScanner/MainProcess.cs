@@ -273,22 +273,17 @@ public class MainProcess
 
         try
         {
-            XmlReaderSettings settings = new()
-            {
-                DtdProcessing = DtdProcessing.Prohibit,
-                XmlResolver = null,
-                IgnoreWhitespace = true,
-                CloseInput = true
-            };
+            using (XmlReader reader = DatabaseDumpReader.CreateReader(stream))
 
-            using (XmlReader reader = XmlReader.Create(stream, settings))
             {
 
                 bool startArticleFound = string.IsNullOrEmpty(From);
 
                 while (Run)
                 {
-                    ArticleInfo? ai = ReadArticle(reader);
+                    ArticleInfo? ai = DatabaseDumpReader.ReadArticle(
+                        reader,
+                        () => Run);
 
                     if (ai == null)
                         break;
@@ -364,74 +359,6 @@ public class MainProcess
                 }
             }
         }
-    }
-
-    /// <summary>
-    /// Reads the next complete article from the XML dump.
-    /// Skips incomplete pages and returns null when the
-    /// end of the dump is reached or cancellation is requested.
-    /// </summary>
-    private ArticleInfo? ReadArticle(XmlReader reader)
-    {
-        while (Run && reader.ReadToFollowing("page"))
-        {
-            ArticleInfo ai = new();
-
-            using (XmlReader pageReader = reader.ReadSubtree())
-            {
-                pageReader.Read();
-
-                while (Run && !pageReader.EOF)
-                {
-                    if (pageReader.NodeType == XmlNodeType.Element)
-                    {
-                        switch (pageReader.LocalName)
-                        {
-                            case "title":
-                                ai.Title =
-                                    pageReader.ReadElementContentAsString();
-                                continue;
-
-                            case "ns" when pageReader.Depth == 1:
-                                string namespaceValue =
-                                    pageReader.ReadElementContentAsString();
-
-                                if (int.TryParse(namespaceValue, out int namespaceId))
-                                {
-                                    ai.NamespaceId = namespaceId;
-                                }
-
-                                continue;
-
-                            case "timestamp":
-                                ai.Timestamp =
-                                    pageReader.ReadElementContentAsString();
-                                continue;
-
-                            case "restrictions":
-                                ai.Restrictions =
-                                    pageReader.ReadElementContentAsString();
-                                continue;
-
-                            case "text":
-                                ai.Text =
-                                    pageReader.ReadElementContentAsString();
-                                continue;
-                        }
-                    }
-
-                    pageReader.Read();
-                }
-            }
-
-            if (!Run)
-                return null;
-
-            if (ai.IsFullyRead)
-                return ai;
-        }
-
-        return null;
     }
 
     private void SecondaryThread()
