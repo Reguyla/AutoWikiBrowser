@@ -322,6 +322,16 @@ public class MainProcess
                     {
                         Thread.Sleep(10);
                     }
+
+                    // An empty queue does not guarantee that the final
+                    // dequeued article has finished processing.
+                    if (Run)
+                    {
+                        lock (_secondaryProcessingLock)
+                        {
+                            Run = false;
+                        }
+                    }
                 }
             }
         }
