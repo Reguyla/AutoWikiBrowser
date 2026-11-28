@@ -1,6 +1,7 @@
 ﻿#nullable enable
 
 using NUnit.Framework;
+using System.Xml;
 using Twain.Core.Background;
 using Twain.Core.DBScanner;
 
@@ -58,6 +59,25 @@ public class DatabaseScannerTests
         }
     }
 
+    /// <summary>
+    /// Simulates a scanner rule that throws an exception
+    /// during article evaluation.
+    /// </summary>
+    private sealed class ThrowingScan : Scan
+    {
+        private readonly Exception _exception;
+
+        public ThrowingScan(Exception exception)
+        {
+            _exception = exception;
+        }
+
+        public override bool Check(ArticleInfo article)
+        {
+            throw _exception;
+        }
+    }
+
     private static string CreatePage(string title)
     {
         return $"""
@@ -106,7 +126,10 @@ public class DatabaseScannerTests
             Path.GetTempPath(),
             $"TwainScanner-{Guid.NewGuid():N}.xml");
 
-        File.WriteAllText(fileName, xml, Encoding.UTF8);
+        File.WriteAllText(
+            fileName,
+            xml,
+            Encoding.UTF8);
 
         try
         {
@@ -121,21 +144,16 @@ public class DatabaseScannerTests
                 false,
                 startFrom)
             {
-                OutputQueue = outputQueue
+                OutputQueue = outputQueue,
+                Message = false
             };
-
-            void OnStopped()
-            {
-                completed.Set();
-            }
-
-            scanner.StoppedEvent += OnStopped;
 
             DatabaseScanResult? publishedResult = null;
 
             void OnScanCompleted(DatabaseScanResult result)
             {
                 publishedResult = result;
+                completed.Set();
             }
 
             scanner.ScanCompleted += OnScanCompleted;
@@ -145,8 +163,6 @@ public class DatabaseScannerTests
 
             try
             {
-                // Avoid capturing a test framework synchronization
-                // context when starting the background scanner.
                 SynchronizationContext.SetSynchronizationContext(null);
 
                 scanner.Start();
@@ -170,10 +186,15 @@ public class DatabaseScannerTests
 
                 Assert.That(
                     publishedResult,
+                    Is.Not.Null,
+                    "The scanner did not publish a completion result.");
+
+                Assert.That(
+                    publishedResult,
                     Is.SameAs(scanner.CompletionResult),
                     "The published completion result differs from the stored result.");
 
-                completionResult = scanner.CompletionResult!;
+                completionResult = publishedResult!;
 
                 return results;
             }
@@ -183,7 +204,7 @@ public class DatabaseScannerTests
                     originalContext);
 
                 scanner.Stop();
-                scanner.StoppedEvent -= OnStopped;
+
                 scanner.ScanCompleted -= OnScanCompleted;
             }
         }
@@ -707,6 +728,202 @@ public class DatabaseScannerTests
             Assert.That(
                 results,
                 Is.EquivalentTo(new[] { "Delta" }));
+        });
+    }
+
+
+    [Test]
+    public void Scan_MalformedXml_ReturnsFailedCompletion()
+    {
+        const string xml = """
+        <mediawiki>
+            <page>
+                <title>Alpha</title>
+            </invalid>
+        </mediawiki>
+        """;
+
+        List<string> results = RunScanner(
+            xml,
+            out DatabaseScanResult completion);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(DatabaseScanCompletionReason.Failed));
+
+            Assert.That(completion.IsSuccessful, Is.False);
+            Assert.That(completion.Error, Is.TypeOf<XmlException>());
+            Assert.That(completion.ArticlesScanned, Is.Zero);
+            Assert.That(completion.MatchesFound, Is.Zero);
+            Assert.That(completion.LastArticleTitle, Is.Empty);
+            Assert.That(results, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Scan_EmptyFile_ReturnsFailedCompletion()
+    {
+        List<string> results = RunScanner(
+            string.Empty,
+            out DatabaseScanResult completion);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(DatabaseScanCompletionReason.Failed));
+
+            Assert.That(completion.IsSuccessful, Is.False);
+            Assert.That(completion.Error, Is.TypeOf<XmlException>());
+            Assert.That(completion.ArticlesScanned, Is.Zero);
+            Assert.That(completion.MatchesFound, Is.Zero);
+            Assert.That(completion.LastArticleTitle, Is.Empty);
+            Assert.That(results, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Scan_MalformedXmlBeforeStartFrom_ReturnsFailedCompletion()
+    {
+        const string xml = """
+        <mediawiki>
+            <page>
+                <title>Alpha</title>
+            </invalid>
+        </mediawiki>
+        """;
+
+        List<string> results = RunScanner(
+            xml,
+            out DatabaseScanResult completion,
+            startFrom: "Charlie");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(DatabaseScanCompletionReason.Failed));
+
+            Assert.That(completion.IsSuccessful, Is.False);
+            Assert.That(completion.Error, Is.TypeOf<XmlException>());
+            Assert.That(completion.ArticlesScanned, Is.Zero);
+            Assert.That(completion.MatchesFound, Is.Zero);
+            Assert.That(completion.LastArticleTitle, Is.Empty);
+            Assert.That(results, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Scan_RuleThrowsException_ReturnsFailedCompletion()
+    {
+        InvalidOperationException expectedException =
+            new("Simulated scanner rule failure.");
+
+        List<string> results = RunScanner(
+            CreateDump(new[] { "Alpha" }),
+            out DatabaseScanResult completion,
+            scanners: new List<Scan>
+            {
+            new ThrowingScan(expectedException)
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(DatabaseScanCompletionReason.Failed));
+
+            Assert.That(completion.IsSuccessful, Is.False);
+            Assert.That(completion.Error, Is.SameAs(expectedException));
+            Assert.That(completion.ArticlesScanned, Is.EqualTo(1));
+            Assert.That(completion.MatchesFound, Is.Zero);
+            Assert.That(completion.LastArticleTitle, Is.EqualTo("Alpha"));
+            Assert.That(results, Is.Empty);
+        });
+    }
+
+    /// <summary>
+    /// Simulates a scanner rule that fails only when
+    /// evaluating a specified article.
+    /// </summary>
+    private sealed class ConditionalThrowingScan : Scan
+    {
+        private readonly string _failureTitle;
+        private readonly Exception _exception;
+
+        public ConditionalThrowingScan(
+            string failureTitle,
+            Exception exception)
+        {
+            _failureTitle = failureTitle;
+            _exception = exception;
+        }
+
+        public override bool Check(ArticleInfo article)
+        {
+            if (string.Equals(
+                article.Title,
+                _failureTitle,
+                StringComparison.Ordinal))
+            {
+                throw _exception;
+            }
+
+            return true;
+        }
+    }
+
+    [Test]
+    public void Scan_RuleThrowsDuringMultipleArticles_ReturnsFailedCompletion()
+    {
+        InvalidOperationException expectedException =
+            new("Simulated failure while evaluating Charlie.");
+
+        string[] titles =
+        {
+        "Alpha",
+        "Bravo",
+        "Charlie",
+        "Delta",
+        "Echo"
+    };
+
+        List<string> results = RunScanner(
+            CreateDump(titles),
+            out DatabaseScanResult completion,
+            scanners: new List<Scan>
+            {
+            new ConditionalThrowingScan(
+                "Charlie",
+                expectedException)
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                completion.Reason,
+                Is.EqualTo(DatabaseScanCompletionReason.Failed));
+
+            Assert.That(completion.IsSuccessful, Is.False);
+            Assert.That(completion.Error, Is.SameAs(expectedException));
+
+            Assert.That(
+                completion.ArticlesScanned,
+                Is.InRange(1, titles.Length));
+
+            Assert.That(
+                completion.MatchesFound,
+                Is.EqualTo(results.Count));
+
+            Assert.That(
+                completion.MatchesFound,
+                Is.LessThan(completion.ArticlesScanned));
+
+            Assert.That(results, Does.Not.Contain("Charlie"));
+            Assert.That(results, Is.SubsetOf(titles));
+            Assert.That(results, Is.Unique);
         });
     }
 }

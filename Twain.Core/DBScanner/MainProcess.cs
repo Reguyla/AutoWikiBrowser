@@ -142,14 +142,10 @@ public class MainProcess
 
         Scanners = z;
 
-        try
-        {
-            stream = new FileStream(FileName, FileMode.Open, FileAccess.Read);
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        stream = new FileStream(
+            FileName,
+            FileMode.Open,
+            FileAccess.Read);
     }
 
     /// <summary>
@@ -190,7 +186,12 @@ public class MainProcess
         }
         finally
         {
-            StoppedEvent?.Invoke();
+            // TODO: LEGACY-REMOVAL - Remove the legacy completion
+            // event once all scanner callers use ScanCompleted.
+            if (Message)
+            {
+                StoppedEvent?.Invoke();
+            }
         }
     }
 
@@ -452,11 +453,6 @@ public class MainProcess
             _primaryException = ex;
 
             Run = false;
-
-            if (Message)
-            {
-                ErrorHandler.HandleException(ex);
-            }
         }
         finally
         {
@@ -473,20 +469,18 @@ public class MainProcess
                 stream = null;
             }
 
-            if (Message)
+            try
             {
-                try
+                // TODO: LEGACY-REMOVAL - Remove direct error reporting
+                // once scanner callers handle structured completion results.
+                if (Message && CompletionResult?.Error is Exception error)
                 {
-                    if (_workerException is not null)
-                    {
-                        ErrorHandler.HandleException(
-                            _workerException);
-                    }
+                    ErrorHandler.HandleException(error);
                 }
-                finally
-                {
-                    NotifyStopped(articleTitle);
-                }
+            }
+            finally
+            {
+                NotifyStopped(articleTitle);
             }
         }
     }
@@ -547,6 +541,11 @@ public class MainProcess
     /// </summary>
     private volatile bool _message = true;
 
+    /// <summary>
+    /// Controls legacy error reporting and completion notifications.
+    /// Structured scan completion results are published regardless
+    /// of this setting.
+    /// </summary>
     public bool Message
     {
         get => _message;

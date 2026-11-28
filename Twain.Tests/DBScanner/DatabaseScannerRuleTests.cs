@@ -1,6 +1,7 @@
 ﻿#nullable enable
 
 using NUnit.Framework;
+using System.Xml;
 using Twain.Core.DBScanner;
 
 namespace Twain.Tests.DBScanner;
@@ -95,4 +96,45 @@ public class DatabaseScannerRuleTests
 
         Assert.That(scanner.Check(article), Is.True);
     }
+
+    [Test]
+    public void Constructor_NonexistentFile_ThrowsFileNotFoundException()
+    {
+        string fileName = Path.Combine(
+            Path.GetTempPath(),
+            $"TwainScanner-{Guid.NewGuid():N}.xml");
+
+        Assert.Throws<FileNotFoundException>(() =>
+        {
+            _ = new MainProcess(
+                new List<Scan>(),
+                fileName,
+                ThreadPriority.Normal,
+                false);
+        });
+    }
+
+    [Test]
+    public void Constructor_NonexistentDirectory_ThrowsDirectoryNotFoundException()
+    {
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            $"TwainScanner-{Guid.NewGuid():N}");
+
+        string fileName = Path.Combine(
+            directory,
+            "dump.xml");
+
+        Assert.Throws<DirectoryNotFoundException>(() =>
+        {
+            _ = new MainProcess(
+                new List<Scan>(),
+                fileName,
+                ThreadPriority.Normal,
+                false);
+        });
+    }
+
+
+
 }
