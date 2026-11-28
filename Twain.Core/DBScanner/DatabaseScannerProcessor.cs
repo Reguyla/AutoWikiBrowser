@@ -22,49 +22,29 @@ public static class DatabaseScannerProcessor
 
         List<Scan> scanners = [];
 
-        Regex titleContainsRegex = CreateTitleRegex(
-            options.TitleContains,
-            options.TitleRegex,
-            options.TitleCaseSensitive);
-
-        Regex titleDoesNotContainRegex = CreateTitleRegex(
-            options.TitleDoesNotContain,
-            options.TitleRegex,
-            options.TitleCaseSensitive);
-
-        Regex articleContainsRegex = CreateArticleRegex(
-            options.ArticleContains,
-            options.ArticleRegex,
-            options.ArticleCaseSensitive,
-            options.ArticleRegexMultiline,
-            options.ArticleRegexSingleline);
-
-        Regex articleDoesNotContainRegex = CreateArticleRegex(
-            options.ArticleDoesNotContain,
-            options.ArticleRegex,
-            options.ArticleCaseSensitive,
-            options.ArticleRegexMultiline,
-            options.ArticleRegexSingleline);
-
         // First set of checks: namespace and title.
         if (options.Namespaces.Count > 0)
             scanners.Add(new CheckNamespace(options.Namespaces));
 
         if (options.TitleContainsEnabled)
-            scanners.Add(new TitleContains(titleContainsRegex));
+            scanners.Add(new TitleContains(CreateRegex(
+                options.TitleContains, options.TitleRegex, options.TitleCaseSensitive)));
 
         if (options.TitleDoesNotContainEnabled)
-            scanners.Add(new TitleDoesNotContain(titleDoesNotContainRegex));
+            scanners.Add(new TitleDoesNotContain(CreateRegex(
+                options.TitleDoesNotContain, options.TitleRegex, options.TitleCaseSensitive)));
 
         // Second set of checks: redirects and article text.
         if (options.IgnoreRedirects)
             scanners.Add(new IsNotRedirect());
 
         if (options.ArticleContainsEnabled)
-            scanners.Add(new TextContainsRegex(articleContainsRegex));
+            scanners.Add(new TextContainsRegex(CreateRegex(
+                options.ArticleContains, options.ArticleRegex, options.ArticleCaseSensitive, options.ArticleRegexMultiline, options.ArticleRegexSingleline)));
 
         if (options.ArticleDoesNotContainEnabled)
-            scanners.Add(new TextDoesNotContainRegex(articleDoesNotContainRegex));
+            scanners.Add(new TextDoesNotContainRegex(CreateRegex(
+                options.ArticleDoesNotContain, options.ArticleRegex, options.ArticleCaseSensitive, options.ArticleRegexMultiline, options.ArticleRegexSingleline)));
 
         if (options.SearchDates)
             scanners.Add(new DateRange(options.DateFrom, options.DateTo));
@@ -167,57 +147,22 @@ public static class DatabaseScannerProcessor
         return scanners;
     }
 
-    private static Regex CreateTitleRegex(
-        string pattern,
-        bool isRegex,
-        bool caseSensitive)
+    private static Regex CreateRegex(
+        string pattern, bool isRegex, bool caseSensitive,
+        bool multiline = false, bool singleline = false)
     {
-        pattern = ConvertLineEndings(pattern);
-
-        if (!isRegex)
-            pattern = Regex.Escape(pattern);
-
+        pattern = pattern.ReplaceLineEndings("\n");
         RegexOptions options = RegexOptions.Compiled;
-
         if (!caseSensitive)
             options |= RegexOptions.IgnoreCase;
-
-        return new Regex(pattern, options);
-    }
-
-    private static Regex CreateArticleRegex(
-        string pattern,
-        bool isRegex,
-        bool caseSensitive,
-        bool multiline,
-        bool singleline)
-    {
-        pattern = ConvertLineEndings(pattern);
-
-        RegexOptions options = RegexOptions.Compiled;
-
-        if (!caseSensitive)
-            options |= RegexOptions.IgnoreCase;
-
         if (!isRegex)
-        {
             pattern = Regex.Escape(pattern);
-        }
         else
         {
-            if (multiline)
-                options |= RegexOptions.Multiline;
-
-            if (singleline)
-                options |= RegexOptions.Singleline;
+            if (multiline) options |= RegexOptions.Multiline;
+            if (singleline) options |= RegexOptions.Singleline;
         }
-
-        return new Regex(pattern, options);
-    }
-
-    private static string ConvertLineEndings(string text)
-    {
-        return text.Replace("\r\n", "\n");
+        return new Regex(pattern, options, TimeSpan.FromSeconds(10));
     }
 
     /// <summary>
@@ -250,85 +195,59 @@ public static class DatabaseScannerProcessor
     {
         ArgumentNullException.ThrowIfNull(articles);
 
-        List<Article> articleList = articles.ToList();
+        if (useNumberedHeadings && articlesPerSection <= 0)
+            throw new ArgumentOutOfRangeException(nameof(articlesPerSection));
 
+        List<Article> articleList = articles.ToList();
         StringBuilder result = new();
         string bullet = useNumberedList ? "#" : "*";
 
+        void AppendArticle(Article article)
+        {
+            string title = GetTitle(article);
+            if (article.NameSpaceKey == Namespace.File ||
+                article.NameSpaceKey == Namespace.Category)
+                title = ":" + title;
+            result.AppendLine($"{bullet} [[{title}]]");
+        }
+
         if (useNumberedHeadings)
         {
-            int sectionCount = 0;
-            int sectionNumber = 0;
-            int articleCount = 0;
-
-            result.AppendLine("==0==");
-            sectionNumber++;
-
-            foreach (Article article in articleList)
+            for (int i = 0; i < articleList.Count; i++)
             {
-                articleCount++;
-
-                string title = article
-                    .ToString()
-                    .Replace("&amp;", "&");
-
-                if (article.NameSpaceKey == Namespace.File)
-                    title = ":" + title;
-
-                result.AppendLine($"{bullet} [[{title}]]");
-
-                sectionCount++;
-
-                if (sectionCount == articlesPerSection &&
-                    articleCount != articleList.Count)
+                if (i % articlesPerSection == 0)
                 {
-                    result.AppendLine($"\r\n=={sectionNumber}==");
-
-                    sectionNumber++;
-                    sectionCount = 0;
+                    if (i > 0) result.AppendLine();
+                    result.AppendLine($"=={i / articlesPerSection}==");
                 }
+                AppendArticle(articleList[i]);
             }
         }
         else if (useAlphabeticalHeadings)
         {
-            string previousLetter = string.Empty;
-
-            foreach (Article article in articleList)
+            foreach (var group in articleList.GroupBy(article =>
             {
-                string title = article
-                    .ToString()
-                    .Replace("&amp;", "&");
-
-                string currentLetter =
-                    title.Length > 1
-                        ? title.Remove(1)
-                        : title;
-
-                currentLetter =
-                    Tools.RemoveDiacritics(currentLetter);
-
-                if (currentLetter != previousLetter)
-                    result.AppendLine($"\r\n== {currentLetter} ==");
-
-                result.AppendLine($"{bullet} [[{title}]]");
-
-                previousLetter = currentLetter;
+                string title = GetTitle(article);
+                return Tools.RemoveDiacritics(title.Length > 0
+                    ? title.Substring(0, 1) : string.Empty);
+            }).OrderBy(group => group.Key, StringComparer.Ordinal))
+            {
+                if (result.Length > 0) result.AppendLine();
+                result.AppendLine($"== {group.Key} ==");
+                foreach (Article article in group)
+                    AppendArticle(article);
             }
         }
         else
         {
             foreach (Article article in articleList)
-            {
-                string title = article
-                    .ToString()
-                    .Replace("&amp;", "&");
-
-                result.AppendLine($"{bullet} [[{title}]]");
-            }
+                AppendArticle(article);
         }
-
         return result.ToString().Trim();
     }
+
+    private static string GetTitle(Article article) =>
+        article.ToString().Replace("&amp;", "&");
 
     /// <summary>
     /// Reads the site metadata from a MediaWiki XML database dump.
@@ -345,33 +264,38 @@ public static class DatabaseScannerProcessor
 
         DatabaseDumpMetadata metadata = new();
 
-        using XmlTextReader reader = new(fileName);
+        using FileStream stream = File.OpenRead(fileName);
+        using XmlReader reader = DatabaseDumpReader.CreateReader(stream);
+        reader.MoveToContent();
+        if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "mediawiki")
+            throw new XmlException("The file is not a MediaWiki XML dump.");
 
         while (reader.Read())
         {
-            if (reader.NodeType != XmlNodeType.Element)
+            if (reader.NodeType != XmlNodeType.Element || reader.Depth != 1)
                 continue;
+            if (reader.LocalName == "page") break;
+            if (reader.LocalName != "siteinfo") continue;
 
-            switch (reader.Name)
+            using XmlReader header = reader.ReadSubtree();
+            header.Read();
+            header.Read();
+            while (!header.EOF)
             {
-                case "sitename":
-                    metadata.SiteName = reader.ReadString();
-                    break;
-
-                case "base":
-                    metadata.BaseUrl = reader.ReadString();
-                    break;
-
-                case "generator":
-                    metadata.Generator = reader.ReadString();
-                    break;
-
-                case "case":
-                    metadata.Case = reader.ReadString();
-                    return metadata;
+                if (header.NodeType == XmlNodeType.Element && header.Depth == 1)
+                {
+                    switch (header.LocalName)
+                    {
+                        case "sitename": metadata.SiteName = header.ReadElementContentAsString(); continue;
+                        case "base": metadata.BaseUrl = header.ReadElementContentAsString(); continue;
+                        case "generator": metadata.Generator = header.ReadElementContentAsString(); continue;
+                        case "case": metadata.Case = header.ReadElementContentAsString(); continue;
+                    }
+                }
+                header.Read();
             }
+            break;
         }
-
         return metadata;
     }
 
@@ -400,8 +324,7 @@ public static class DatabaseScannerProcessor
                 ? (double)matches / resultLimit
                 : 0;
 
-        return Math.Min(
-            1,
-            Math.Max(matchesByLimit, scanCompletion));
+        return Math.Clamp(Math.Max(matchesByLimit,
+            double.IsFinite(scanCompletion) ? scanCompletion : 0), 0, 1);
     }
 }
