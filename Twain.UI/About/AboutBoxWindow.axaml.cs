@@ -1,4 +1,5 @@
 using Avalonia.Interactivity;
+using System.Diagnostics;
 using System.Reflection;
 using Twain.Core.Controls;
 
@@ -50,7 +51,48 @@ public partial class AboutBoxWindow : Avalonia.Controls.Window
         object? sender,
         RoutedEventArgs e)
     {
-        // The project-history link will be connected after the
-        // Avalonia window itself is established.
+        OpenExternalLink(
+            "https://en.wikipedia.org/wiki/Wikipedia:AutoWikiBrowser");
+    }
+
+    private void EmailButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        OpenExternalLink(
+            "mailto:twainwiki@gmail.com");
+    }
+
+    private void DiscordButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        OpenExternalLink(
+            "https://discord.gg/WXhnu388g");
+    }
+
+    /// <summary>
+    /// Opens an external link using the operating system's
+    /// registered application.
+    /// </summary>
+    /// <param name="address">
+    /// The external web or email address to open.
+    /// </param>
+    private static void OpenExternalLink(string address)
+    {
+        try
+        {
+            Process.Start(
+                new ProcessStartInfo
+                {
+                    FileName = address,
+                    UseShellExecute = true
+                });
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(
+                $"Unable to open external link: {ex}");
+        }
     }
 }

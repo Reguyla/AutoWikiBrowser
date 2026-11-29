@@ -4,10 +4,10 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Width="760"
-    Height="540"
+    Height="660"
     MinWidth="700"
-    MinHeight="500"
-    CanResize="False"
+    MinHeight="640"
+    CanResize="True"
     ShowInTaskbar="False"
     WindowStartupLocation="CenterOwner"
     Title="About Twain"
@@ -86,7 +86,7 @@
                 Text="Feedback and contributions" />
 
             <TextBlock
-                Text="Help improve Twain by reporting bugs or suggesting new features."
+                Text="Help improve Twain by reporting bugs, suggesting enhancements or joining the community."
                 TextWrapping="Wrap" />
 
             <StackPanel
@@ -102,6 +102,59 @@
                     Foreground="{DynamicResource TwainTextSecondaryBrush}" />
 
             </StackPanel>
+
+            <!-- Community and contact information -->
+            <Grid
+                ColumnDefinitions="Auto,*"
+                RowDefinitions="Auto,Auto"
+                ColumnSpacing="{DynamicResource TwainSpacingMedium}"
+                RowSpacing="{DynamicResource TwainSpacingSmall}"
+                Margin="0,6,0,0">
+
+                <TextBlock
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    Text="Email:"
+                    VerticalAlignment="Center" />
+
+                <Button
+                    Grid.Row="0"
+                    Grid.Column="1"
+                    HorizontalAlignment="Left"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="EmailButton_Click">
+
+                    <TextBlock
+                        Text="twainwiki@gmail.com"
+                        Foreground="{DynamicResource TwainAccentBrush}"
+                        TextDecorations="Underline" />
+                </Button>
+
+                <TextBlock
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    Text="Discord:"
+                    VerticalAlignment="Center" />
+
+                <Button
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    HorizontalAlignment="Left"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="DiscordButton_Click">
+
+                    <TextBlock
+                        Text="Join the Twain Discord community"
+                        Foreground="{DynamicResource TwainAccentBrush}"
+                        TextDecorations="Underline" />
+                </Button>
+
+            </Grid>
+
         </StackPanel>
 
         <!-- Information panels -->
@@ -119,41 +172,47 @@
                 BorderThickness="1"
                 CornerRadius="{DynamicResource TwainControlCornerRadius}">
 
-                <StackPanel Spacing="{DynamicResource TwainSpacingMedium}">
+                <ScrollViewer
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled">
 
-                    <TextBlock
-                        Classes="twain-section-heading"
-                        Text="Environment" />
-
-                    <TextBlock
-                        x:Name="EnvironmentText"
-                        TextWrapping="Wrap" />
-
-                    <Border
-                        Height="1"
-                        Margin="0,8"
-                        Background="{DynamicResource TwainBorderSubtleBrush}" />
-
-                    <TextBlock
-                        Classes="twain-section-heading"
-                        Text="Project history" />
-
-                    <Button
-                        x:Name="AutoWikiBrowserButton"
-                        HorizontalAlignment="Left"
-                        Padding="0"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Foreground="{DynamicResource TwainAccentBrush}"
-                        Click="AutoWikiBrowserButton_Click">
+                    <StackPanel
+                        Spacing="{DynamicResource TwainSpacingMedium}">
 
                         <TextBlock
-                            Text="AutoWikiBrowser on Wikipedia"
-                            Foreground="{DynamicResource TwainAccentBrush}"
-                            TextDecorations="Underline" />
-                    </Button>
+                            Classes="twain-section-heading"
+                            Text="Environment" />
 
-                </StackPanel>
+                        <TextBlock
+                            x:Name="EnvironmentText"
+                            TextWrapping="Wrap" />
+
+                        <Border
+                            Height="1"
+                            Margin="0,8"
+                            Background="{DynamicResource TwainBorderSubtleBrush}" />
+
+                        <TextBlock
+                            Classes="twain-section-heading"
+                            Text="Project history" />
+
+                        <Button
+                            x:Name="AutoWikiBrowserButton"
+                            HorizontalAlignment="Left"
+                            Padding="0"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Foreground="{DynamicResource TwainAccentBrush}"
+                            Click="AutoWikiBrowserButton_Click">
+
+                            <TextBlock
+                                Text="AutoWikiBrowser on Wikipedia"
+                                Foreground="{DynamicResource TwainAccentBrush}"
+                                TextDecorations="Underline" />
+                        </Button>
+
+                    </StackPanel>
+                </ScrollViewer>
             </Border>
 
             <!-- License and details -->
