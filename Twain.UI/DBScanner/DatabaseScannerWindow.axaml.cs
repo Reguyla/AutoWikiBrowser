@@ -13,6 +13,7 @@ using Twain.Core.Background;
 using Twain.Core.DBScanner;
 using Twain.Core.Lists;
 using Twain.UI.Lists;
+using Twain.UI.ViewModels.Workspaces;
 
 namespace Twain.UI.DBScanner;
 
@@ -23,6 +24,8 @@ public partial class DatabaseScannerWindow : Window
 {
     private MainProcess? _mainProcess;
     private bool _busy;
+    private WorkspaceViewModel? _workspace;
+    private string? _resultsBaseUrl;
     private bool _closeRequested;
     private readonly ObservableCollection<string> _results = new();
 
@@ -64,6 +67,73 @@ public partial class DatabaseScannerWindow : Window
         _progressTimer.Tick += ProgressTimer_Tick;
     }
 
+    public DatabaseScannerWindow(WorkspaceViewModel workspace) : this()
+    {
+        _workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
+    }
+
+    private bool ResultsMatchActiveWiki()
+    {
+        return _workspace is not null &&
+            Uri.TryCreate(_resultsBaseUrl, UriKind.Absolute, out Uri? dump) &&
+            Uri.TryCreate(_workspace.Session.Editor.URL, UriKind.Absolute, out Uri? active) &&
+            string.Equals(dump.Authority, active.Authority, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void TransferResults(IEnumerable<string> titles)
+    {
+        if (_busy || _mainProcess is not null) return;
+        string[] selected = titles.ToArray();
+        if (selected.Length == 0)
+        {
+            ScanStatusTextBlock.Text = "There are no articles to transfer. Select or scan articles first.";
+            return;
+        }
+        if (_workspace is null || !ResultsMatchActiveWiki())
+        {
+            ScanStatusTextBlock.Text = "Cannot transfer results: the dump wiki does not match the active wiki, or its identity is unknown.";
+            return;
+        }
+        if (_workspace.Options.IsProcessing || _workspace.MakeList.IsBusy)
+        {
+            ScanStatusTextBlock.Text = "Stop article processing or list generation before transferring results.";
+            return;
+        }
+        try
+        {
+            int before = _workspace.MakeList.ArticleCount;
+            _workspace.MakeList.AddArticleTitles(selected);
+            ScanStatusTextBlock.Text = $"Added {_workspace.MakeList.ArticleCount - before:N0} articles to the main article list.";
+        }
+        catch (Exception ex) { ScanStatusTextBlock.Text = $"Unable to transfer articles: {ex.Message}"; }
+    }
+
+    private void AddSelectedButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        TransferResults(ResultsListBox.SelectedItems?.OfType<string>() ?? Enumerable.Empty<string>());
+
+    private void AddAllButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => TransferResults(_results);
+
+    private void OpenSelectedButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        string[] titles = ResultsListBox.SelectedItems?.OfType<string>().ToArray() ?? Array.Empty<string>();
+        if (titles.Length == 0) { ScanStatusTextBlock.Text = "Select articles to open."; return; }
+        if (!ResultsMatchActiveWiki() || _workspace is null)
+        { ScanStatusTextBlock.Text = "Cannot open articles: the dump wiki does not match the active wiki, or its identity is unknown."; return; }
+        if (titles.Length > 10) { ScanStatusTextBlock.Text = "Select no more than 10 articles at a time to open in the browser."; return; }
+        try { foreach (string title in titles) _workspace.Session.Site.OpenPageInBrowser(title); }
+        catch (Exception ex) { ScanStatusTextBlock.Text = $"Unable to open articles: {ex.Message}"; }
+    }
+
+    private void OpenResource(string url)
+    {
+        try { Tools.OpenURLInBrowser(url); }
+        catch (Exception ex) { ScanStatusTextBlock.Text = $"Unable to open link: {ex.Message}"; }
+    }
+
+    private void DumpDownloadsButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => OpenResource("https://dumps.wikimedia.org/");
+    private void DumpHelpButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => OpenResource("https://www.mediawiki.org/wiki/Manual:DumpBackup.php");
+    private void ScannerHelpButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => OpenResource("https://en.wikipedia.org/wiki/Wikipedia:AutoWikiBrowser/Database_Scanner");
+
     private void ProgressTimer_Tick(object? sender, EventArgs e)
     {
         if (_mainProcess is not MainProcess scanner) return;
@@ -71,6 +141,10 @@ public partial class DatabaseScannerWindow : Window
         double progress = DatabaseScannerProcessor.CalculateProgress(
             scanner.MatchesFound, scanner.ResultLimit, scanner.PercentageComplete);
         ScanProgressBar.Value = Math.Min(99.9, progress * 100);
+        double remaining = progress > 0.001 && progress < 1
+            ? scanner.ElapsedTime.TotalSeconds * (1 - progress) / progress : 0;
+        EstimatedTimeTextBlock.Text = !scanner.IsCancellationRequested && remaining > 0 && remaining < TimeSpan.MaxValue.TotalSeconds
+            ? $"Estimated remaining: {TimeSpan.FromSeconds(remaining):g}" : string.Empty;
         ProgressTextBlock.Text = $"{ScanProgressBar.Value:0.0}%";
         ScanStatisticsTextBlock.Text = $"{scanner.ArticlesScanned:N0} scanned | {scanner.MatchesFound:N0} matches | {scanner.ElapsedTime:hh\\:mm\\:ss}";
     }
@@ -410,6 +484,7 @@ public partial class DatabaseScannerWindow : Window
     {
         if (!ReferenceEquals(_mainProcess, scanner)) return;
         _progressTimer.Stop();
+        EstimatedTimeTextBlock.Text = string.Empty;
         DrainOutputQueue(scanner);
         ScanStatisticsTextBlock.Text = $"{result.ArticlesScanned:N0} scanned | {result.MatchesFound:N0} matches | {result.ElapsedTime:hh\\:mm\\:ss}";
         if (result.IsSuccessful || result.Reason == DatabaseScanCompletionReason.StartArticleNotFound)
@@ -472,6 +547,7 @@ public partial class DatabaseScannerWindow : Window
             scanner = CreateMainProcess(options);
             if (_closeRequested) { scanner.Dispose(); return; }
             _results.Clear();
+            _resultsBaseUrl = DumpBaseUrlTextBox.Text;
             UpdateResultCount();
             WikiListTextBox.Text = string.Empty;
             ScanProgressBar.Value = 0;
@@ -516,6 +592,7 @@ public partial class DatabaseScannerWindow : Window
         PriorityComboBox.IsEnabled = !isScanning;
         ResultLimitNumericUpDown.IsEnabled = !isScanning;
         ResetButton.IsEnabled = FilterButton.IsEnabled = !isScanning;
+        AddSelectedButton.IsEnabled = AddAllButton.IsEnabled = !isScanning;
         ClearResultsButton.IsEnabled = RemoveSelectedButton.IsEnabled = !isScanning;
         SaveResultsButton.IsEnabled = GenerateWikiListButton.IsEnabled = !isScanning;
         StartButton.Content = isScanning ? "Stop" : "Start";
@@ -888,8 +965,11 @@ public partial class DatabaseScannerWindow : Window
         StartButton.IsEnabled = false;
         try
         {
-            if (!ResultsListBox.Items.OfType<string>().Any())
+            if (_results.Count == 0)
+            {
+                ScanStatusTextBlock.Text = "There are no articles to filter. Run a database scan first.";
                 return;
+            }
 
             ListFilterWindow filterWindow =
                 new(_filterConfiguration);
@@ -947,6 +1027,7 @@ public partial class DatabaseScannerWindow : Window
             if (_closeRequested && _mainProcess is null) Close();
         }
     }
+
     private void WikiAlphabeticalHeaderCheckBox_IsCheckedChanged(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (WikiAlphabeticalHeaderCheckBox.IsChecked == true && WikiHeadingCheckBox is not null)

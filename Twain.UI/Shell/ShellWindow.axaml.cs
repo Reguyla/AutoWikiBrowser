@@ -257,11 +257,17 @@ public partial class ShellWindow : Window
     }
 
     /// <summary>
-    /// Opens the database scanner window.
+    /// Opens the database scanner using the active workspace.
     /// </summary>
     public async void OpenDatabaseScanner()
     {
-        DatabaseScannerWindow window = new();
+        if (DataContext is not ShellViewModel viewModel)
+        {
+            return;
+        }
+
+        DatabaseScannerWindow window = new(
+            viewModel.Workspace);
 
         await window.ShowDialog(this);
     }

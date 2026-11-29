@@ -109,6 +109,11 @@
                         <TextBox Grid.Row="3" Grid.Column="1" Name="DumpCaseTextBox" IsReadOnly="True" />
                     </Grid>
                 </Border>
+                <WrapPanel>
+                    <Button Margin="0,0,8,8" Classes="twain-command-button" Content="Wikimedia dumps" Click="DumpDownloadsButton_Click" />
+                    <Button Margin="0,0,8,8" Classes="twain-command-button" Content="Dump documentation" Click="DumpHelpButton_Click" />
+                    <Button Margin="0,0,8,8" Classes="twain-command-button" Content="Scanner help" Click="ScannerHelpButton_Click" />
+                </WrapPanel>
             </StackPanel>
         </TabItem>
 
@@ -487,7 +492,7 @@
                                TextWrapping="Wrap" />
 
                     <TabControl Grid.Row="1" Classes="twain-tabs">
-                        <TabItem Classes="twain-tab" Header="Articles">
+                        <TabItem Classes="twain-tab" Header="Articles" FontSize="14">
                             <Grid Margin="{DynamicResource TwainContentPadding}"
                                   RowDefinitions="Auto,*,Auto"
                                   RowSpacing="{DynamicResource TwainSpacingMedium}">
@@ -505,31 +510,35 @@
                                         BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
                                         BorderThickness="0,1,0,0"
                                         Padding="0,10,0,0">
-                                    <StackPanel Orientation="Horizontal"
-                                                HorizontalAlignment="Right"
-                                                Spacing="{DynamicResource TwainSpacingSmall}">
-                                        <Button Classes="twain-command-button"
+                                    <WrapPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Left"
+>
+                                        <Button Margin="0,0,6,6" Classes="twain-command-button"
                                                 Name="ClearResultsButton"
                                                 Content="Clear"
                                                 Click="ClearResultsButton_Click" />
-                                        <Button Classes="twain-command-button"
+                                        <Button Margin="0,0,6,6" Classes="twain-command-button"
                                                 Name="SaveResultsButton"
                                                 Content="Save list..."
                                                 Click="SaveResultsButton_Click" />
-                                        <Button Classes="twain-command-button"
+                                        <Button Margin="0,0,6,6" Classes="twain-command-button"
                                                 Name="RemoveSelectedButton"
                                                 Content="Remove selected"
                                                 Click="RemoveSelectedButton_Click" />
-                                        <Button Classes="twain-command-button"
+                                        <Button Margin="0,0,6,6" Classes="twain-command-button"
                                                 Name="CopySelectedButton"
                                                 Content="Copy selected"
                                                 Click="CopySelectedButton_Click" />
-                                    </StackPanel>
+                                        <Button Margin="0,0,6,6" Classes="twain-command-button" Name="FilterButton" Content="Filter..." Click="FilterButton_Click" />
+                                        <Button Margin="0,0,6,6" Classes="twain-command-button" Name="AddSelectedButton" Content="Add selected to list" Click="AddSelectedButton_Click" />
+                                        <Button Margin="0,0,6,6" Classes="twain-command-button" Name="AddAllButton" Content="Add all to list" Click="AddAllButton_Click" />
+                                        <Button Margin="0,0,6,6" Classes="twain-command-button" Content="Open selected" Click="OpenSelectedButton_Click" />
+                                    </WrapPanel>
                                 </Border>
                             </Grid>
                         </TabItem>
 
-                        <TabItem Classes="twain-tab" Header="Wiki list">
+                        <TabItem Classes="twain-tab" Header="Wiki list" FontSize="14">
                             <Grid Margin="{DynamicResource TwainContentPadding}"
                                   RowDefinitions="Auto,*,Auto"
                                   RowSpacing="{DynamicResource TwainSpacingMedium}">
@@ -549,7 +558,7 @@
                                                        Margin="0,0,8,8"
                                                        VerticalAlignment="Center" />
                                             <NumericUpDown Name="WikiHeadingSpacingNumericUpDown"
-                                                           Width="80"
+                                                           Width="125"
                                                            Margin="0,0,16,8"
                                                            Minimum="1"
                                                            Maximum="1000"
@@ -619,6 +628,7 @@
         <StackPanel Spacing="8">
             <TextBlock Name="ScanStatusTextBlock" Text="Select a database dump." TextWrapping="Wrap" />
             <TextBlock Name="ScanStatisticsTextBlock" />
+            <TextBlock Name="EstimatedTimeTextBlock" />
             <Grid 
                                       ColumnDefinitions="Auto,*,Auto"
                                       ColumnSpacing="{DynamicResource TwainSpacingMedium}">
@@ -646,10 +656,7 @@
                     Content="Reset"
                     Click="ResetButton_Click" />
 
-            <Button Classes="twain-command-button" Grid.Column="1"
-                    Name="FilterButton"
-                    Content="Filter..."
-                    Click="FilterButton_Click" />
+
 
             <StackPanel Grid.Column="3"
                         Orientation="Horizontal"
