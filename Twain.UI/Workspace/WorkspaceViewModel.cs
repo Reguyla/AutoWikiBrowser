@@ -177,6 +177,14 @@ public partial class WorkspaceViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsEditingSelected))]
     private bool _isOptionsVisible;
 
+    /// <summary>
+    /// Gets or sets whether the Options sidebar remains open
+    /// while the primary editing workspace is displayed.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditingSelected))]
+    private bool _isOptionsPinned;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEditingVisible))]
     [NotifyPropertyChangedFor(nameof(IsEditingSelected))]
@@ -204,8 +212,13 @@ public partial class WorkspaceViewModel : ObservableObject
         !IsBotSettingsVisible &&
         !IsCustomModulesVisible;
 
-    /// <summary>Whether Editing should be highlighted in navigation.</summary>
-    public bool IsEditingSelected => IsEditingVisible && !IsOptionsVisible;
+    /// <summary>
+    /// Whether Editing should be highlighted in navigation.
+    /// A pinned Options sidebar is part of the editing workspace.
+    /// </summary>
+    public bool IsEditingSelected =>
+        IsEditingVisible &&
+        (!IsOptionsVisible || IsOptionsPinned);
 
     [RelayCommand]
     private void ShowBotSettings()
@@ -218,12 +231,13 @@ public partial class WorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Displays the primary article editing workspace.
+    /// Displays the primary article editing workspace,
+    /// retaining the Options sidebar when pinned.
     /// </summary>
     [RelayCommand]
     private void ShowEditing()
     {
-        IsOptionsVisible = false;
+        IsOptionsVisible = IsOptionsPinned;
         IsProfilesVisible = false;
         IsPreferencesVisible = false;
         IsBotSettingsVisible = false;
@@ -246,6 +260,21 @@ public partial class WorkspaceViewModel : ObservableObject
         IsOptionsVisible = true;
         IsBotSettingsVisible = false;
         IsCustomModulesVisible = false;
+    }
+
+    /// <summary>
+    /// Toggles whether the Options sidebar remains open
+    /// while displaying the primary editing workspace.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleOptionsPin()
+    {
+        IsOptionsPinned = !IsOptionsPinned;
+
+        if (IsOptionsPinned && IsEditingVisible)
+        {
+            IsOptionsVisible = true;
+        }
     }
 
     /// <summary>

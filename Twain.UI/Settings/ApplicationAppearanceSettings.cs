@@ -45,4 +45,10 @@ public sealed class ApplicationAppearanceSettings
     /// </summary>
     public DisplayMode NavigationDisplayMode { get; set; } =
         DisplayMode.IconsAndText;
+
+    /// <summary>
+    /// Gets or sets whether the Options sidebar remains
+    /// pinned open in the editing workspace.
+    /// </summary>
+    public bool IsOptionsPinned { get; set; } = false;
 }

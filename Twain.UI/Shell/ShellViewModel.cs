@@ -55,13 +55,36 @@ public sealed partial class ShellViewModel : ViewModelBase
                 Session,
                 Preferences);
 
-        // Refresh the window title when the active article changes.
+        // Restore the saved Options sidebar pin state.
+        Workspace.IsOptionsPinned =
+            AppearanceSettings.IsOptionsPinned;
+
+        Workspace.IsOptionsVisible =
+            AppearanceSettings.IsOptionsPinned;
+
+        // Respond to workspace presentation state changes.
         Workspace.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName ==
                 nameof(WorkspaceViewModel.CurrentArticleName))
             {
                 OnPropertyChanged(nameof(WindowTitle));
+            }
+            else if (e.PropertyName ==
+                nameof(WorkspaceViewModel.IsOptionsPinned))
+            {
+                AppearanceSettings.IsOptionsPinned =
+                    Workspace.IsOptionsPinned;
+
+                try
+                {
+                    ApplicationAppearanceSettingsStore.Save(
+                        AppearanceSettings);
+                }
+                catch (Exception ex)
+                {
+                    ErrorHandler.HandleException(ex);
+                }
             }
         };
 

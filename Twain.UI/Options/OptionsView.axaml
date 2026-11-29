@@ -158,7 +158,9 @@
                     HorizontalAlignment="Stretch"
                     IsExpanded="False">
                     <Expander.Header>
-                        <TextBlock Classes="twain-compact-expander-heading" Text="Options" />
+                            <TextBlock
+                                Classes="twain-compact-expander-heading"
+                                Text="Processing options" />
                     </Expander.Header>
                     <StackPanel MaxWidth="460" Margin="8" HorizontalAlignment="Stretch" Spacing="{DynamicResource TwainSpacingLarge}">
 

@@ -406,16 +406,85 @@
           Grid.Column="2"
           ColumnDefinitions="0,0,*">
 
-        <Border Grid.Column="0"
-                Margin="12,0,0,8"
-                BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
-                BorderThickness="1"
-                CornerRadius="4"
-                IsVisible="{Binding IsOptionsVisible}">
-                <optionsViews:OptionsView
-                    x:Name="OptionsView"
-                    DataContext="{Binding Options}" />
-        </Border>
+    <Border Grid.Column="0"
+            Margin="12,0,0,8"
+            BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="4"
+            IsVisible="{Binding IsOptionsVisible}">
+
+        <Grid RowDefinitions="Auto,*">
+
+            <!-- Options sidebar header -->
+            <Border Grid.Row="0"
+                    Padding="10,4"
+                    Background="{DynamicResource TwainSurfaceBrush}"
+                    BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+                    BorderThickness="0,0,0,1">
+
+                <Grid ColumnDefinitions="*,Auto">
+
+                    <TextBlock
+                        Grid.Column="0"
+                        Text="Options"
+                        FontWeight="SemiBold"
+                        VerticalAlignment="Center"
+                        Foreground="{DynamicResource TwainTextPrimaryBrush}" />
+
+                    <!-- Pin or unpin the Options sidebar. -->
+                    <ToggleButton
+                        Grid.Column="1"
+                        Width="28"
+                        Height="28"
+                        Padding="5"
+                        VerticalAlignment="Center"
+                        IsChecked="{Binding IsOptionsPinned, Mode=OneWay}"
+                        Command="{Binding ToggleOptionsPinCommand}"
+                        ToolTip.Tip="Pin or unpin Options panel"
+                        AutomationProperties.Name="Pin Options panel">
+
+                        <ToggleButton.Styles>
+                            <Style Selector="ToggleButton:checked">
+                                <Setter Property="Background"
+                                        Value="{DynamicResource TwainSelectionBrush}" />
+                                <Setter Property="BorderBrush"
+                                        Value="{DynamicResource TwainAccentBrush}" />
+                            </Style>
+                        </ToggleButton.Styles>
+
+                        <Grid>
+
+                            <!-- Unpinned -->
+                            <PathIcon
+                                Width="16"
+                                Height="16"
+                                IsVisible="{Binding !IsOptionsPinned}"
+                                Data="M16,3 L21,8 L18,9 L14,13 L14,17 L11,14 L4,21 L3,20 L10,13 L7,10 L11,10 L15,6 Z" />
+
+                            <!-- Pinned -->
+                            <PathIcon
+                                Width="16"
+                                Height="16"
+                                IsVisible="{Binding IsOptionsPinned}"
+                                Data="M8,3 H16 V5 L14,8 V12 L18,16 V17 H13 V22 H11 V17 H6 V16 L10,12 V8 L8,5 Z" />
+
+                        </Grid>
+
+                    </ToggleButton>
+
+                </Grid>
+
+            </Border>
+
+            <!-- Existing Options controls -->
+            <optionsViews:OptionsView
+                Grid.Row="1"
+                x:Name="OptionsView"
+                DataContext="{Binding Options}" />
+
+        </Grid>
+
+    </Border>
 
         <GridSplitter Grid.Column="1"
                       Width="8"
