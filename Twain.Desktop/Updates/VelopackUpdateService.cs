@@ -10,7 +10,7 @@ namespace Twain.Desktop.Updates;
 internal sealed class VelopackUpdateService : IUpdateService
 {
     private const string RepositoryUrl =
-        "https://github.com/Reguyla/AutoWikiBrowser";
+        "https://github.com/Reguyla/Twain";
 
     private readonly UpdateManager _updateManager;
 
