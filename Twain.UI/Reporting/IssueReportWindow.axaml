@@ -1,0 +1,258 @@
+<Window
+    x:Class="Twain.UI.Reporting.IssueReportWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="860"
+    Height="920"
+    MinWidth="640"
+    MinHeight="540"
+    CanResize="True"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    Title="Twain Feedback"
+    Background="{DynamicResource TwainApplicationBackgroundBrush}"
+    Foreground="{DynamicResource TwainTextPrimaryBrush}">
+
+    <Grid
+        Margin="{DynamicResource TwainContentPadding}"
+        RowDefinitions="Auto,*,Auto"
+        RowSpacing="{DynamicResource TwainSpacingLarge}">
+
+        <!-- Report heading -->
+        <Border
+            Grid.Row="0"
+            Padding="16"
+            Background="{DynamicResource TwainSurfaceBrush}"
+            BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource TwainControlCornerRadius}">
+
+            <StackPanel
+                Spacing="{DynamicResource TwainSpacingSmall}">
+
+                <TextBlock
+                    x:Name="ReportHeadingText"
+                    Text="Report a bug"
+                    FontSize="24"
+                    FontWeight="SemiBold" />
+
+                <TextBlock
+                    x:Name="ReportDescriptionText"
+                    Text="Help improve Twain by reporting a problem."
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+            </StackPanel>
+        </Border>
+
+        <!-- Report content -->
+        <ScrollViewer
+            Grid.Row="1"
+            VerticalScrollBarVisibility="Auto"
+            HorizontalScrollBarVisibility="Disabled">
+
+            <StackPanel
+                Margin="0,0,8,0"
+                Spacing="{DynamicResource TwainSpacingMedium}">
+
+                <!-- Shared report information -->
+                <TextBlock
+                    Classes="twain-section-heading"
+                    Text="Report details" />
+
+                <TextBlock
+                    Text="* Indicates a required field."
+                    FontSize="12"
+                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+                <TextBlock Text="Title *" />
+
+                <TextBox
+                    x:Name="ReportTitleText"
+                    PlaceholderText="Briefly describe the issue or enhancement" />
+
+                <TextBlock Text="Summary *" />
+
+                <TextBox
+                    x:Name="SummaryText"
+                    MinHeight="90"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap"
+                    PlaceholderText="Describe your report in more detail" />
+
+                <!-- Bug-specific information -->
+                <StackPanel
+                    x:Name="BugReportPanel"
+                    Spacing="{DynamicResource TwainSpacingMedium}">
+
+                    <TextBlock Text="Steps to reproduce" />
+
+                    <TextBox
+                        x:Name="StepsToReproduceText"
+                        MinHeight="90"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        PlaceholderText="Describe how to reproduce the problem" />
+
+                    <Grid
+                        ColumnDefinitions="*,*"
+                        ColumnSpacing="{DynamicResource TwainSpacingMedium}">
+
+                        <StackPanel
+                            Grid.Column="0"
+                            Spacing="{DynamicResource TwainSpacingSmall}">
+
+                            <TextBlock Text="Expected behavior" />
+
+                            <TextBox
+                                x:Name="ExpectedBehaviorText"
+                                MinHeight="90"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                PlaceholderText="What should happen?" />
+
+                        </StackPanel>
+
+                        <StackPanel
+                            Grid.Column="1"
+                            Spacing="{DynamicResource TwainSpacingSmall}">
+
+                            <TextBlock Text="Actual behavior" />
+
+                            <TextBox
+                                x:Name="ActualBehaviorText"
+                                MinHeight="90"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                PlaceholderText="What happened instead?" />
+
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Enhancement-specific information -->
+                <StackPanel
+                    x:Name="EnhancementReportPanel"
+                    IsVisible="False"
+                    Spacing="{DynamicResource TwainSpacingMedium}">
+
+                    <TextBlock Text="Proposed solution (optional)" />
+
+                    <TextBox
+                        x:Name="ProposedSolutionText"
+                        MinHeight="100"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        PlaceholderText="How would you like this feature to work?" />
+
+                </StackPanel>
+
+                <!-- Additional information -->
+                <TextBlock Text="Additional notes (optional)" />
+
+                <TextBox
+                    x:Name="AdditionalNotesText"
+                    MinHeight="100"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap"
+                    PlaceholderText="Any other relevant information" />
+
+                <!-- Environment information -->
+                <Border
+                    Padding="12"
+                    Background="{DynamicResource TwainSurfaceBrush}"
+                    BorderBrush="{DynamicResource TwainBorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource TwainControlCornerRadius}">
+
+                    <StackPanel
+                        Spacing="{DynamicResource TwainSpacingSmall}">
+
+                        <CheckBox
+                            x:Name="IncludeEnvironmentCheckBox"
+                            IsChecked="True"
+                            Content="Include application and environment information" />
+
+                        <TextBlock
+                            x:Name="EnvironmentInformationText"
+                            TextWrapping="Wrap"
+                            Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+                    </StackPanel>
+                </Border>
+
+                <!-- Delivery method -->
+                <TextBlock
+                    Classes="twain-section-heading"
+                    Text="Report delivery method" />
+
+                <RadioButton
+                    x:Name="GitHubRadioButton"
+                    GroupName="ReportDelivery"
+                    IsChecked="True"
+                    Content="GitHub (requires a GitHub account)" />
+
+                <RadioButton
+                    x:Name="EmailRadioButton"
+                    GroupName="ReportDelivery"
+                    Content="Email (no GitHub account required)" />
+
+                <TextBlock
+                    Text="GitHub reports may be publicly visible. Do not include passwords, credentials or other sensitive information."
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer -->
+        <Grid
+            Grid.Row="2"
+            RowDefinitions="Auto,Auto"
+            RowSpacing="10">
+
+            <Border
+                Grid.Row="0"
+                Height="1"
+                Background="{DynamicResource TwainBorderSubtleBrush}" />
+
+            <Grid
+                Grid.Row="1"
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="12">
+
+                <TextBlock
+                    Grid.Column="0"
+                    x:Name="StatusText"
+                    VerticalAlignment="Center"
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+                <StackPanel
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="8">
+
+                <Button
+                    x:Name="CopyReportButton"
+                    Classes="twain-command-button"
+                    Content="Copy report"
+                    Click="CopyReportButton_Click" />
+
+                <Button
+                    x:Name="ContinueButton"
+                    Classes="twain-command-button"
+                    Content="Continue"
+                    IsEnabled="False" />
+
+                    <Button
+                        Classes="twain-command-button"
+                        Content="Cancel"
+                        IsCancel="True"
+                        Click="CancelButton_Click" />
+
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

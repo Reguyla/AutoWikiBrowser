@@ -1,7 +1,10 @@
 using Avalonia.Interactivity;
 using System.Diagnostics;
 using System.Reflection;
+using System.Threading.Tasks;
 using Twain.Core.Controls;
+using Twain.Core.Reporting;
+using Twain.UI.Reporting;
 
 namespace Twain.UI.About;
 
@@ -94,5 +97,36 @@ public partial class AboutBoxWindow : Avalonia.Controls.Window
             Debug.WriteLine(
                 $"Unable to open external link: {ex}");
         }
+    }
+
+    /// <summary>
+    /// Opens the bug reporting window.
+    /// </summary>
+    private async void ReportBugButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        await OpenIssueReportAsync(IssueReportType.Bug);
+    }
+
+    /// <summary>
+    /// Opens the enhancement request window.
+    /// </summary>
+    private async void RequestEnhancementButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        await OpenIssueReportAsync(IssueReportType.Enhancement);
+    }
+
+    /// <summary>
+    /// Opens the reporting window for the specified report type.
+    /// </summary>
+    private async Task OpenIssueReportAsync(
+        IssueReportType reportType)
+    {
+        var window = new IssueReportWindow(reportType);
+
+        await window.ShowDialog(this);
     }
 }

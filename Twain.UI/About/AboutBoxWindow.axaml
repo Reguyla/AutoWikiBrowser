@@ -93,13 +93,15 @@
                 Orientation="Horizontal"
                 Spacing="{DynamicResource TwainSpacingMedium}">
 
-                <TextBlock
-                    Text="Report a bug (coming soon)"
-                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+            <Button
+                Classes="twain-link-button"
+                Content="Report a bug"
+                Click="ReportBugButton_Click" />
 
-                <TextBlock
-                    Text="Request an enhancement (coming soon)"
-                    Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+            <Button
+                Classes="twain-link-button"
+                Content="Request an enhancement"
+                Click="RequestEnhancementButton_Click" />
 
             </StackPanel>
 
