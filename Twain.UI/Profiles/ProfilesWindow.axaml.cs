@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using System.Linq;
 using System.Threading.Tasks;
 using Twain.Core;
@@ -82,6 +84,33 @@ public partial class ProfilesWindow : UserControl
         EditButton.IsEnabled = hasSelection;
         DeleteButton.IsEnabled = hasSelection;
         LoginButton.IsEnabled = hasSelection;
+    }
+
+    /// <summary>
+    /// Initiates login when the user double-clicks a saved profile.
+    /// </summary>
+    private void ProfilesDataGrid_DoubleTapped(
+        object? sender,
+        TappedEventArgs e)
+    {
+        if (e.Source is not Visual source)
+            return;
+
+        DataGridRow? row =
+            source as DataGridRow ??
+            source.FindAncestorOfType<DataGridRow>();
+
+        if (row?.DataContext is not ProfileListItem profile)
+            return;
+
+        ProfilesDataGrid.SelectedItem = profile;
+
+        if (!LoginButton.IsEnabled)
+            return;
+
+        e.Handled = true;
+
+        LoginButton_Click(LoginButton, e);
     }
 
     private void CloseButton_Click(

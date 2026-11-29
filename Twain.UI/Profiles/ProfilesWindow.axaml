@@ -36,7 +36,8 @@
                     IsReadOnly="True"
                     SelectionMode="Single"
                     GridLinesVisibility="Horizontal"
-                    SelectionChanged="ProfilesDataGrid_SelectionChanged">
+                    SelectionChanged="ProfilesDataGrid_SelectionChanged"
+                    DoubleTapped="ProfilesDataGrid_DoubleTapped">
 
                     <DataGrid.Columns>
                         <DataGridTextColumn
