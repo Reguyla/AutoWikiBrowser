@@ -302,6 +302,45 @@ public partial class WorkspaceViewModel : ObservableObject
     public CustomModuleState CustomModuleState { get; } = new();
 
     /// <summary>
+    /// Gets the current custom module status displayed
+    /// in the application toolbar.
+    /// </summary>
+    public string CustomModuleStatusText
+    {
+        get
+        {
+            if (CustomModuleState.CompilationStatus ==
+                CustomModuleCompilationStatus.Failed)
+            {
+                return "Custom module: Compilation failed";
+            }
+
+            if (CustomModuleState.Module is null)
+            {
+                return CustomModuleState.ModuleEnabled
+                    ? "Custom module: Not compiled"
+                    : "Custom module loaded: None";
+            }
+
+            string moduleName =
+                CustomModuleState.Module.GetType().Name;
+
+            if (!CustomModuleState.ModuleEnabled)
+            {
+                return $"Custom module: {moduleName} (Disabled)";
+            }
+
+            if (CustomModuleState.CompilationStatus ==
+                CustomModuleCompilationStatus.Warning)
+            {
+                return $"Custom module loaded: {moduleName} (Warnings)";
+            }
+
+            return $"Custom module loaded: {moduleName}";
+        }
+    }
+
+    /// <summary>
     /// Gets the application host exposed to custom modules.
     /// </summary>
     public ITwainHost TwainHost { get; }
@@ -593,6 +632,11 @@ public partial class WorkspaceViewModel : ObservableObject
 
         Session = session;
         Preferences = preferences;
+
+        CustomModuleState.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(CustomModuleStatusText));
+        };
 
         _mainProcess = new MainProcess(new Parsers());
 

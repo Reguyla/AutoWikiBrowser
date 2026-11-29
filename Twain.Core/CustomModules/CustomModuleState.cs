@@ -1,4 +1,5 @@
-﻿using Twain.Core.TwainSettings;
+﻿using System.ComponentModel;
+using Twain.Core.TwainSettings;
 using Twain.Core.Plugin;
 
 namespace Twain.Core.CustomModules;
@@ -7,22 +8,88 @@ namespace Twain.Core.CustomModules;
 /// Stores the configured custom-module state independently of the user
 /// interface used to edit it.
 /// </summary>
-public sealed class CustomModuleState
+public sealed class CustomModuleState : INotifyPropertyChanged
 {
+    /// <summary>
+    /// Raised when the configured or compiled module state changes.
+    /// </summary>
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    /// Notifies consumers that the custom module state has changed.
+    /// </summary>
+    private void NotifyStateChanged()
+    {
+        PropertyChanged?.Invoke(
+            this,
+            new PropertyChangedEventArgs(string.Empty));
+    }
+
     /// <summary>
     /// Gets or sets the custom module source code.
     /// </summary>
-    public string Code { get; set; } = string.Empty;
+    private string _code = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the custom module source code.
+    /// </summary>
+    public string Code
+    {
+        get => _code;
+
+        set
+        {
+            if (_code == value)
+                return;
+
+            _code = value;
+            NotifyStateChanged();
+        }
+    }
 
     /// <summary>
     /// Gets or sets the programming language used by the custom module.
     /// </summary>
-    public string Language { get; set; } = string.Empty;
+    private string _language = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the programming language used by the custom module.
+    /// </summary>
+    public string Language
+    {
+        get => _language;
+
+        set
+        {
+            if (_language == value)
+                return;
+
+            _language = value;
+            NotifyStateChanged();
+        }
+    }
 
     /// <summary>
     /// Gets or sets a value indicating whether the custom module is enabled.
     /// </summary>
-    public bool ModuleEnabled { get; set; }
+    private bool _moduleEnabled;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the custom module is enabled.
+    /// </summary>
+    public bool ModuleEnabled
+    {
+        get => _moduleEnabled;
+
+        set
+        {
+            if (_moduleEnabled == value)
+                return;
+
+            _moduleEnabled = value;
+            NotifyStateChanged();
+        }
+    }
 
     /// <summary>
     /// Gets the currently compiled custom module.
@@ -70,6 +137,8 @@ public sealed class CustomModuleState
             : CustomModuleCompilationStatus.Success;
 
         LastCompiledAt = DateTimeOffset.Now;
+
+        NotifyStateChanged();
     }
 
     /// <summary>
@@ -80,6 +149,8 @@ public sealed class CustomModuleState
         Module = null;
         CompilationStatus = CustomModuleCompilationStatus.NotCompiled;
         LastCompiledAt = null;
+
+        NotifyStateChanged();
     }
 
     /// <summary>
@@ -90,6 +161,8 @@ public sealed class CustomModuleState
         Module = null;
         CompilationStatus = CustomModuleCompilationStatus.Failed;
         LastCompiledAt = null;
+
+        NotifyStateChanged();
     }
 
     /// <summary>

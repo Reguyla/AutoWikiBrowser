@@ -72,7 +72,19 @@
                         Text="{Binding Workspace.ProcessingStatusMessage}"
                         TextWrapping="Wrap"
                         IsVisible="{Binding Workspace.ProcessingStatusMessage,
-                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                       Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                    <!-- Custom module status and editor shortcut. -->
+                    <Button
+                        Classes="twain-command-button"
+                        HorizontalAlignment="Left"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="{DynamicResource TwainTextSecondaryBrush}"
+                        Command="{Binding Workspace.ShowCustomModulesCommand}"
+                        Content="{Binding Workspace.CustomModuleStatusText}"
+                        ToolTip.Tip="Open Custom Modules" />
 
                 </StackPanel>
 
