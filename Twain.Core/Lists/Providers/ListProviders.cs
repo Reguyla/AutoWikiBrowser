@@ -1173,50 +1173,6 @@ public class MyWatchlistListProvider : ApiListProviderBase
 }
 
 /// <summary>
-/// Runs the Database Scanner
-/// </summary>
-public class DatabaseScannerListProvider : IListProvider
-{
-    private readonly ListMaker LMaker;
-
-    /// <summary>
-    /// Default constructor
-    /// </summary>
-    /// <param name="lm">ListMaker for DBScanner to add articles to</param>
-    public DatabaseScannerListProvider(ListMaker lm)
-    {
-        LMaker = lm;
-    }
-
-    public List<Article> MakeList(params string[] searchCriteria)
-    {
-        new DBScanner.DatabaseScanner(LMaker).Show();
-        return null;
-    }
-
-    public virtual bool StripUrl
-    { get { return false; } }
-
-    #region ListMaker properties
-    public string DisplayText
-    { get { return "Database dump"; } }
-
-    public string UserInputTextBoxText
-    { get { return string.Empty; } }
-
-    public bool UserInputTextBoxEnabled
-    { get { return false; } }
-
-    public void Selected()
-    {
-    }
-
-    public bool RunOnSeparateThread
-    { get { return false; } }
-    #endregion
-}
-
-/// <summary>
 /// Gets 100 random articles
 /// </summary>
 public class RandomPagesSpecialPageProvider : ApiListProviderBase, ISpecialPageProvider

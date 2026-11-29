@@ -148,16 +148,6 @@ public sealed partial class MainForm : Form, IAutoWikiBrowser
     private readonly CustomModule _customModule;
     private readonly ExternalProgram _externalProgram = new();
 
-
-    // --------------------------------------------------------------------
-    // List Processing
-    // --------------------------------------------------------------------
-
-    // TODO(Twain): Move auxiliary tool lifetime and creation management out of
-    // MainForm once List Comparer, List Splitter, and database search launch
-    // workflows are consolidated.
-    private Twain.Core.DBScanner.DatabaseScanner _dataBaseScanner;
-
     // --------------------------------------------------------------------
     // Statistics
     // --------------------------------------------------------------------
@@ -7185,85 +7175,14 @@ $"Editor text assigned successfully. Editor length: {ArticleEditor.Text.Length}"
     }
 
     /// <summary>
-    /// Opens the database dump searcher.
+    /// Retired legacy database scanner launch handler.
     /// </summary>
-    /// <param name="sender">The source of the event.</param>
-    /// <param name="e">The event data.</param>
     private void launchDumpSearcherToolStripMenuItem_Click(
         object sender,
         EventArgs e)
     {
-        LaunchDumpSearcher();
-    }
-
-    // TODO(Twain): Move dump-searcher creation behind a shared service when
-    // auxiliary tool creation is separated from the legacy WinForms UI.
-
-    /// <summary>
-    /// Opens the database dump searcher and configures whether its results
-    /// are added to the current article list based on the user's preferences.
-    /// </summary>
-    private void LaunchDumpSearcher()
-    {
-        bool useCurrentArticleList =
-            ShouldDumpSearcherUseCurrentArticleList();
-
-        _dataBaseScanner =
-            CreateDumpSearcher(
-                useCurrentArticleList);
-
-        _dataBaseScanner.Show();
-        UpdateButtons(null, null);
-    }
-
-    /// <summary>
-    /// Determines whether the dump searcher should use the current article list,
-    /// prompting the user when the configured preference requires confirmation.
-    /// </summary>
-    /// <returns>
-    /// <see langword="true"/> to use the current article list; otherwise,
-    /// <see langword="false"/>.
-    /// </returns>
-    private bool ShouldDumpSearcherUseCurrentArticleList()
-    {
-        switch (_dbScannerUseCurrentArticleList)
-        {
-            case CurrentArticleListMode.Ask:
-                return MessageBox.Show(
-                    "Would you like the results to be added to the ListMaker Article List?",
-                    "Add to ListMaker?",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question) == DialogResult.Yes;
-
-            case CurrentArticleListMode.Always:
-                return true;
-
-            case CurrentArticleListMode.Never:
-                return false;
-
-            default:
-                return false;
-        }
-    }
-
-    /// <summary>
-    /// Creates the database dump searcher configured for the requested
-    /// article-list behavior.
-    /// </summary>
-    /// <param name="useCurrentArticleList">
-    /// <see langword="true"/> to create a scanner connected to the current
-    /// article list; otherwise, <see langword="false"/>.
-    /// </param>
-    /// <returns>The configured database dump searcher.</returns>
-    private Twain.Core.DBScanner.DatabaseScanner CreateDumpSearcher(
-        bool useCurrentArticleList)
-    {
-        if (useCurrentArticleList)
-        {
-            return listMaker.DBScanner();
-        }
-
-        return new Twain.Core.DBScanner.DatabaseScanner();
+        // TODO: LEGACY-REMOVAL
+        // Database scanning is now handled by Twain.UI.
     }
 
     /// <summary>

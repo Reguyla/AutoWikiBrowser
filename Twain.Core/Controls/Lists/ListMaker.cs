@@ -87,7 +87,6 @@ public partial class ListMaker : UserControl, IList<Article>
 
         _listProviders = new BindingList<IListProvider>
         {
-            new DatabaseScannerListProvider(this),
 
             //Add these list providers later, we don't really need/want them on the Right click "Add to list from.." menu
             HtmlScraperLProvider,
@@ -1522,15 +1521,6 @@ public partial class ListMaker : UserControl, IList<Article>
     public static void AddProvider(IListProvider provider)
     {
         ListProviderRegistry.Add(provider);
-    }
-
-    /// <summary>
-    /// Returns a new <see cref="DatabaseScanner"/> tied to an instance of the current Articles List Box
-    /// </summary>
-    /// <returns></returns>
-    public DatabaseScanner DBScanner()
-    {
-        return new DatabaseScanner(this);
     }
 
     private static readonly Regex HTMLItalics = new Regex(@"(.*?)<i>(.*?)</i>(.*?(?=<i>|$))");
