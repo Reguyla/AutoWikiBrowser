@@ -23,11 +23,7 @@ public sealed class IssueReport
 
     // Enhancement request information.
 
-    public string Motivation { get; set; } = string.Empty;
-
     public string ProposedSolution { get; set; } = string.Empty;
-
-    public string AlternativesConsidered { get; set; } = string.Empty;
 
     // Shared report information.
 

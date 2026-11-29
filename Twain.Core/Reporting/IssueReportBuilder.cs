@@ -122,18 +122,8 @@ public static class IssueReportBuilder
     {
         AppendSection(
             builder,
-            "Motivation",
-            report.Motivation);
-
-        AppendSection(
-            builder,
             "Proposed Solution",
             report.ProposedSolution);
-
-        AppendSection(
-            builder,
-            "Alternatives Considered",
-            report.AlternativesConsidered);
     }
 
     /// <summary>

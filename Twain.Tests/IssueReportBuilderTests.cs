@@ -98,10 +98,11 @@ public class IssueReportBuilderTests
         {
             ReportType = IssueReportType.Enhancement,
             Summary = "Improve article list filtering.",
-            Motivation = "Reduce manual processing.",
             ProposedSolution = "Add additional filters.",
-            AlternativesConsidered = "Manual filtering.",
-            AdditionalNotes = "Useful for large article lists."
+            AdditionalNotes =
+                "Reduces manual processing and improves the experience " +
+                "when working with large article lists. Manual filtering " +
+                "was considered as an alternative."
         };
 
         string body = IssueReportBuilder.BuildBody(report);
@@ -111,17 +112,14 @@ public class IssueReportBuilderTests
             Assert.That(body, Does.Contain("## Summary"));
             Assert.That(body, Does.Contain(report.Summary));
 
-            Assert.That(body, Does.Contain("## Motivation"));
-            Assert.That(body, Does.Contain(report.Motivation));
-
             Assert.That(body, Does.Contain("## Proposed Solution"));
             Assert.That(body, Does.Contain(report.ProposedSolution));
 
-            Assert.That(body, Does.Contain("## Alternatives Considered"));
-            Assert.That(body, Does.Contain(report.AlternativesConsidered));
-
             Assert.That(body, Does.Contain("## Additional Notes"));
             Assert.That(body, Does.Contain(report.AdditionalNotes));
+
+            Assert.That(body, Does.Not.Contain("## Motivation"));
+            Assert.That(body, Does.Not.Contain("## Alternatives Considered"));
         });
     }
 
@@ -132,18 +130,40 @@ public class IssueReportBuilderTests
         {
             ReportType = IssueReportType.Bug,
             Summary = "Example bug.",
-            Motivation = "Example motivation.",
-            ProposedSolution = "Example solution.",
-            AlternativesConsidered = "Example alternative."
+            ProposedSolution = "Example solution."
         };
 
         string body = IssueReportBuilder.BuildBody(report);
 
         Assert.Multiple(() =>
         {
-            Assert.That(body, Does.Not.Contain("## Motivation"));
             Assert.That(body, Does.Not.Contain("## Proposed Solution"));
-            Assert.That(body, Does.Not.Contain("## Alternatives Considered"));
+            Assert.That(body, Does.Not.Contain(report.ProposedSolution));
+        });
+    }
+
+    [Test]
+    public void BuildBody_EnhancementOmitsEmptyOptionalSections()
+    {
+        var report = new IssueReport
+        {
+            ReportType = IssueReportType.Enhancement,
+            Summary = "Example enhancement.",
+            ProposedSolution = "   ",
+            AdditionalNotes = string.Empty,
+            IncludeEnvironmentInformation = false
+        };
+
+        string body = IssueReportBuilder.BuildBody(report);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(body, Does.Contain("## Summary"));
+            Assert.That(body, Does.Contain(report.Summary));
+
+            Assert.That(body, Does.Not.Contain("## Proposed Solution"));
+            Assert.That(body, Does.Not.Contain("## Additional Notes"));
+            Assert.That(body, Does.Not.Contain("## Environment"));
         });
     }
 
