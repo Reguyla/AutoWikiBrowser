@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Twain Community and Support
+    url: https://discord.gg/WXhnu388g
+    about: Ask questions, discuss Twain, and get help from the community.
+  - name: Contact the Twain Development Team
+    url: https://github.com/Reguyla/Twain#readme
+    about: Find contact information and alternative reporting options.
