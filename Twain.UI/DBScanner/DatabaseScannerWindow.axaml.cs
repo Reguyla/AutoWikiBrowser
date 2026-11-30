@@ -506,10 +506,17 @@ public partial class DatabaseScannerWindow : Window
         if (_closeRequested) Close();
     }
 
-    private void DrainOutputQueue(MainProcess scanner, int maximum = int.MaxValue)
+    private void DrainOutputQueue(
+        MainProcess scanner,
+        int maximum = int.MaxValue)
     {
-        for (int i = 0; i < maximum && scanner.OutputQueue.TryRemove(out string title); i++)
+        for (int i = 0;
+             i < maximum && scanner.OutputQueue.TryRemove(out string? title);
+             i++)
+        {
             _results.Add(title);
+        }
+
         UpdateResultCount();
     }
 

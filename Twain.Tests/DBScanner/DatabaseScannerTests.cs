@@ -174,7 +174,7 @@ public class DatabaseScannerTests
 
                 List<string> results = new();
 
-                while (outputQueue.TryRemove(out string title))
+                while (outputQueue.TryRemove(out string? title))
                 {
                     results.Add(title);
                 }
