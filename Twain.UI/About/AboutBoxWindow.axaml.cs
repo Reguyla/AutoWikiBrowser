@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Twain.Core.Controls;
 using Twain.Core.Reporting;
+using Twain.Core.Versioning;
 using Twain.UI.Reporting;
 
 namespace Twain.UI.About;
@@ -24,19 +25,17 @@ public partial class AboutBoxWindow : Avalonia.Controls.Window
         Assembly assembly =
             typeof(AboutBoxWindow).Assembly;
 
-        Version? version =
-            assembly.GetName().Version;
-
         VersionText.Text =
-            version is null
-                ? "Version information unavailable"
-                : $"Version {version}";
+            $"Version {ApplicationVersionInfo.ReleaseVersion}";
 
         EnvironmentText.Text =
             $"""
-            .NET version: {Environment.Version}
-            Operating system: {Environment.OSVersion}
-            """;
+        .NET version: {Environment.Version}
+        Operating system: {Environment.OSVersion}
+        Build version: {ApplicationVersionInfo.BuildVersion}
+        Build configuration: {ApplicationVersionInfo.BuildConfiguration}
+        Git commit: {ApplicationVersionInfo.GitCommitIdShort}
+        """;
 
         DetailsText.Text =
             AboutInformation.GetDetailedMessage(

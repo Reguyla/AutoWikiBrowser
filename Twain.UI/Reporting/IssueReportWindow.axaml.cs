@@ -2,8 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using System.Diagnostics;
-using System.Reflection;
 using Twain.Core.Reporting;
+using Twain.Core.Versioning;
 
 namespace Twain.UI.Reporting;
 
@@ -84,16 +84,16 @@ public partial class IssueReportWindow : Window
     }
 
     /// <summary>
-    /// Collects basic application and environment information.
+    /// Collects application version, build identification,
+    /// and environment information for the issue report.
     /// </summary>
     private void PopulateEnvironmentInformation()
     {
-        Assembly assembly =
-            typeof(IssueReportWindow).Assembly;
-
         _report.ApplicationVersion =
-            assembly.GetName().Version?.ToString()
-            ?? string.Empty;
+            ApplicationVersionInfo.InformationalVersion;
+
+        _report.GitCommit =
+            ApplicationVersionInfo.GitCommitId;
 
         _report.DotNetVersion =
             Environment.Version.ToString();
@@ -103,10 +103,11 @@ public partial class IssueReportWindow : Window
 
         EnvironmentInformationText.Text =
             $"""
-            Twain version: {_report.ApplicationVersion}
-            .NET version: {_report.DotNetVersion}
-            Operating system: {_report.OperatingSystem}
-            """;
+        Twain version: {_report.ApplicationVersion}
+        .NET version: {_report.DotNetVersion}
+        Operating system: {_report.OperatingSystem}
+        Git commit: {_report.GitCommit}
+        """;
     }
 
     /// <summary>
