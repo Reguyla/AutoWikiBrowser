@@ -2,6 +2,7 @@
 using System.Reflection;
 using System.Threading;
 using Twain.Core.API;
+using Twain.Core.Versioning;
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 /* Don't use anything WikiFunctions-specific here, for source-compatibility with Updater  */
@@ -797,12 +798,48 @@ namespace Twain.Core
         }
 
         /// <summary>
-        /// Builds the detailed error report and subject line for the error dialog.
+        /// Builds application version and runtime information for
+        /// inclusion in the user-facing exception report.
         /// </summary>
-        /// <param name="ex">The exception being reported.</param>
-        /// <param name="subject">The generated subject line.</param>
         /// <returns>
-        /// The formatted error report text used for both the dialog details and debug output.
+        /// The formatted application and runtime information.
+        /// </returns>
+        private static string BuildErrorEnvironmentInformation()
+        {
+            try
+            {
+                return
+                    $"""
+            Application: Twain
+            Release version: {ApplicationVersionInfo.ReleaseVersion}
+            Build version: {ApplicationVersionInfo.BuildVersion}
+            Informational version: {ApplicationVersionInfo.InformationalVersion}
+            Build configuration: {ApplicationVersionInfo.BuildConfiguration}
+            Git commit: {ApplicationVersionInfo.GitCommitId}
+            .NET runtime: {Environment.Version}
+            Operating system: {Environment.OSVersion}
+            """;
+            }
+            catch
+            {
+                // Environment information must not prevent
+                // the original exception from being displayed.
+                return "Application environment information unavailable.";
+            }
+        }
+
+        /// <summary>
+        /// Builds the detailed error report and subject line
+        /// for the error dialog.
+        /// </summary>
+        /// <param name="ex">
+        /// The exception being reported.
+        /// </param>
+        /// <param name="diagnosticReportPath">
+        /// The path to the saved local diagnostic report.
+        /// </param>
+        /// <returns>
+        /// The formatted error dialog content.
         /// </returns>
         private static ErrorDialogContent BuildErrorDialogContent(
             Exception ex,
@@ -819,6 +856,11 @@ namespace Twain.Core
                 Thrower(ex);
 
             string details =
+                BuildErrorEnvironmentInformation() +
+                Environment.NewLine +
+                Environment.NewLine +
+                "Exception details:" +
+                Environment.NewLine +
                 ex.ToString();
 
             return new ErrorDialogContent(
