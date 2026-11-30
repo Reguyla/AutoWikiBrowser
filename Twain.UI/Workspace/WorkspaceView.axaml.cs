@@ -202,6 +202,7 @@ public partial class WorkspaceView : UserControl
     private async void OpenDeleteArticleDialog()
     {
         if (DataContext is not WorkspaceViewModel workspace ||
+            workspace.CurrentArticle is not { } article ||
             !CanDeleteCurrentArticle(workspace))
         {
             return;
@@ -210,7 +211,7 @@ public partial class WorkspaceView : UserControl
         if (TopLevel.GetTopLevel(this) is not ShellWindow shell)
             return;
 
-        string title = workspace.CurrentArticle.Name;
+        string title = article.Name;
         ArticleActionDialogWindow dialog = new(ArticleAction.Delete)
         {
             CurrentPageTitle = title,
@@ -273,6 +274,7 @@ public partial class WorkspaceView : UserControl
     private async void OpenMoveArticleDialog()
     {
         if (DataContext is not WorkspaceViewModel workspace ||
+            workspace.CurrentArticle is not { } article ||
             !CanMoveCurrentArticle(workspace))
         {
             return;
@@ -281,11 +283,13 @@ public partial class WorkspaceView : UserControl
         if (TopLevel.GetTopLevel(this) is not ShellWindow shell)
             return;
 
+        string originalTitle = article.Name;
+
         ArticleActionDialogWindow dialog =
             new(ArticleAction.Move)
             {
-                CurrentPageTitle = workspace.CurrentArticle.Name,
-                NewTitle = workspace.CurrentArticle.Name,
+                CurrentPageTitle = originalTitle,
+                NewTitle = originalTitle,
                 Summary = _lastMoveReason
             };
 
@@ -295,21 +299,19 @@ public partial class WorkspaceView : UserControl
             return;
 
         _lastMoveReason = dialog.Summary;
-
-        if (!CanMoveCurrentArticle(workspace, dialog.CurrentPageTitle))
+        if (!CanMoveCurrentArticle(workspace, originalTitle))
         {
             return;
         }
 
         if (string.Equals(
-            workspace.CurrentArticle.Name,
+            originalTitle,
             dialog.NewTitle,
             StringComparison.Ordinal))
         {
             return;
         }
 
-        string originalTitle = workspace.CurrentArticle.Name;
         string newTitle = dialog.NewTitle;
 
         var editor = workspace.Session.Editor;
@@ -370,6 +372,7 @@ public partial class WorkspaceView : UserControl
     private async void OpenProtectArticleDialog()
     {
         if (DataContext is not WorkspaceViewModel workspace ||
+            workspace.CurrentArticle is not { } article ||
             !CanProtectCurrentArticle(workspace))
         {
             return;
@@ -378,7 +381,7 @@ public partial class WorkspaceView : UserControl
         if (TopLevel.GetTopLevel(this) is not ShellWindow shell)
             return;
 
-        string title = workspace.CurrentArticle.Name;
+        string title = article.Name;
         ArticleActionDialogWindow dialog = new(ArticleAction.Protect)
         {
             CurrentPageTitle = title,
