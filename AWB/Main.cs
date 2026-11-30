@@ -3900,8 +3900,7 @@ $"Editor text assigned successfully. Editor length: {ArticleEditor.Text.Length}"
     }
 
     /// <summary>
-    /// Reverses a selected change, addition, or deletion in the current article
-    /// text and refreshes the displayed diff.
+    /// Reverses an individual diff change and rebuilds the displayed diff.
     /// </summary>
     /// <param name="changeType">
     /// The type of diff operation to reverse.
@@ -3913,10 +3912,7 @@ $"Editor text assigned successfully. Editor length: {ArticleEditor.Text.Length}"
     /// The position of the affected content in the modified text.
     /// </param>
     /// <remarks>
-    /// The method preserves the current WebView2 diff scroll position and editor
-    /// caret position while rebuilding the diff. Any exception raised while
-    /// processing the undo operation is passed to the application's central error
-    /// handler.
+    /// Preserves the editor caret position while rebuilding the diff.
     /// </remarks>
     private async Task UndoChangeGenericAsync(
         DiffChangeMode changeType,
@@ -3930,9 +3926,6 @@ $"Editor text assigned successfully. Editor length: {ArticleEditor.Text.Length}"
 
         try
         {
-            int browserScrollPosition =
-                await GetDiffScrollPositionAsync();
-
             int caretPosition = ArticleEditor.CaretPosition;
 
             // Rebuild the internal diff state from the current editor contents.
@@ -3951,11 +3944,7 @@ $"Editor text assigned successfully. Editor length: {ArticleEditor.Text.Length}"
                 HighlightSyntax();
             }
 
-            await RestoreDiffScrollPositionAsync(
-                browserScrollPosition);
-
-            RestoreEditorCaretPosition(
-                caretPosition);
+            RestoreEditorCaretPosition(caretPosition);
         }
         catch (Exception ex)
         {
@@ -6897,7 +6886,7 @@ $"Editor text assigned successfully. Editor length: {ArticleEditor.Text.Length}"
         }
     }
 
-    int _seconds, _lastEditsTotal, _lastPagesTotal;
+    int _seconds;
 
     /// <summary>
     /// Updates edit and page-processing rates for the current reporting interval.
