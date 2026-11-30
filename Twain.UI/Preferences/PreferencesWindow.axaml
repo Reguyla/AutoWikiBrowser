@@ -491,7 +491,7 @@
 
                             <TextBox
                                 x:Name="CustomTypoListUrlTextBox"
-                                Watermark="Enter custom typo list URL"
+                                PlaceholderText="Enter custom typo list URL"
                                 IsEnabled="False"
                                 HorizontalAlignment="Stretch"
                                 TextChanged="CustomTypoListUrlTextBox_TextChanged" />
