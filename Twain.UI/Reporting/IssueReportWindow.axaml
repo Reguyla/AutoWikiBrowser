@@ -3,7 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Width="860"
-    Height="920"
+    Height="1080"
     MinWidth="640"
     MinHeight="540"
     CanResize="True"
@@ -136,7 +136,7 @@
                     IsVisible="False"
                     Spacing="{DynamicResource TwainSpacingMedium}">
 
-                    <TextBlock Text="Proposed solution (optional)" />
+                <TextBlock Text="Proposed solution" />
 
                     <TextBox
                         x:Name="ProposedSolutionText"
@@ -148,7 +148,7 @@
                 </StackPanel>
 
                 <!-- Additional information -->
-                <TextBlock Text="Additional notes (optional)" />
+                <TextBlock Text="Additional notes" />
 
                 <TextBox
                     x:Name="AdditionalNotesText"
@@ -197,8 +197,40 @@
                     GroupName="ReportDelivery"
                     Content="Email (no GitHub account required)" />
 
+                <!-- Email provider selection -->
+                <StackPanel
+                    x:Name="EmailProviderPanel"
+                    IsVisible="{Binding #EmailRadioButton.IsChecked}"
+                    Margin="24,0,0,0"
+                    Spacing="{DynamicResource TwainSpacingSmall}">
+
+                    <TextBlock Text="Email provider" />
+
+                    <ComboBox
+                        x:Name="EmailProviderComboBox"
+                        SelectedIndex="0"
+                        HorizontalAlignment="Stretch"
+                        MaxWidth="400">
+
+                        <ComboBoxItem Content="Default email application" />
+                        <ComboBoxItem Content="Gmail (web browser)" />
+                        <ComboBoxItem Content="Outlook (web browser)" />
+
+                    </ComboBox>
+
+                    <TextBlock
+                        Text="Select the email application or service you normally use."
+                        TextWrapping="Wrap"
+                        Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+                    <TextBlock
+                        Text="Recipient: twainwiki@gmail.com"
+                        Foreground="{DynamicResource TwainTextSecondaryBrush}" />
+
+                </StackPanel>
+
                 <TextBlock
-                    Text="GitHub reports may be publicly visible. Do not include passwords, credentials or other sensitive information."
+                    Text="GitHub reports may be publicly visible. Review your report before submitting it. Do not include passwords, credentials or other sensitive information."
                     TextWrapping="Wrap"
                     Foreground="{DynamicResource TwainTextSecondaryBrush}" />
 
@@ -243,7 +275,7 @@
                     x:Name="ContinueButton"
                     Classes="twain-command-button"
                     Content="Continue"
-                    IsEnabled="False" />
+                    Click="ContinueButton_Click" />
 
                     <Button
                         Classes="twain-command-button"

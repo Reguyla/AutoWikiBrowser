@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using System.Diagnostics;
 using System.Reflection;
 using Twain.Core.Reporting;
 
@@ -13,6 +14,12 @@ namespace Twain.UI.Reporting;
 public partial class IssueReportWindow : Window
 {
     private readonly IssueReport _report;
+
+    private const string GitHubIssueUrl =
+    "https://github.com/Reguyla/Twain/issues/new";
+
+    private const string ReportEmailAddress =
+    "twainwiki@gmail.com";
 
     /// <summary>
     /// Initializes the reporting window with the
@@ -205,5 +212,163 @@ public partial class IssueReportWindow : Window
 
             System.Diagnostics.Debug.WriteLine(ex);
         }
+    }
+
+    /// <summary>
+    /// Opens GitHub with a prepopulated issue containing
+    /// the formatted report information.
+    /// </summary>
+    private void GitHubReportButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        CollectReportInformation();
+
+        if (!ValidateReport())
+        {
+            return;
+        }
+
+        try
+        {
+            string title =
+                IssueReportBuilder.BuildTitle(_report);
+
+            string body =
+                IssueReportBuilder.BuildBody(_report);
+
+            string label = _report.ReportType switch
+            {
+                IssueReportType.Bug => "bug",
+                IssueReportType.Enhancement => "enhancement",
+                _ => throw new ArgumentOutOfRangeException(
+                    nameof(_report.ReportType))
+            };
+
+            string url =
+                $"{GitHubIssueUrl}" +
+                $"?title={Uri.EscapeDataString(title)}" +
+                $"&body={Uri.EscapeDataString(body)}" +
+                $"&labels={Uri.EscapeDataString(label)}";
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+
+            StatusText.Text =
+                "Review and submit your report on GitHub.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text =
+                "Unable to open GitHub. You can copy the report instead.";
+
+            Debug.WriteLine(ex);
+        }
+    }
+
+    /// <summary>
+    /// Continues with the selected report delivery method.
+    /// </summary>
+    private void ContinueButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (GitHubRadioButton.IsChecked == true)
+        {
+            GitHubReportButton_Click(sender, e);
+        }
+        else if (EmailRadioButton.IsChecked == true)
+        {
+            EmailReportButton_Click(sender, e);
+        }
+    }
+
+    /// <summary>
+    /// Opens the selected email application or webmail
+    /// service with a prepopulated issue report.
+    /// </summary>
+    private void EmailReportButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        CollectReportInformation();
+
+        if (!ValidateReport())
+        {
+            return;
+        }
+
+        try
+        {
+            string subject =
+                IssueReportBuilder.BuildTitle(_report);
+
+            string body =
+                IssueReportBuilder.BuildBody(_report);
+
+            string address =
+                BuildEmailReportAddress(subject, body);
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = address,
+                UseShellExecute = true
+            });
+
+            StatusText.Text =
+                "Review and send your report using " +
+                "your selected email service.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text =
+                "Unable to open the selected email service. " +
+                "You can copy the report and email it to " +
+                ReportEmailAddress + ".";
+
+            Debug.WriteLine(ex);
+        }
+    }
+
+    /// <summary>
+    /// Generates a prepopulated email composition address
+    /// for the selected email provider.
+    /// </summary>
+    private string BuildEmailReportAddress(
+        string subject,
+        string body)
+    {
+        string recipient =
+            Uri.EscapeDataString(ReportEmailAddress);
+
+        string encodedSubject =
+            Uri.EscapeDataString(subject);
+
+        string encodedBody =
+            Uri.EscapeDataString(body);
+
+        return EmailProviderComboBox.SelectedIndex switch
+        {
+            // Gmail web interface.
+            1 => "https://mail.google.com/mail/" +
+                 "?view=cm&fs=1" +
+                 $"&to={recipient}" +
+                 $"&su={encodedSubject}" +
+                 $"&body={encodedBody}",
+
+            // Outlook web interface.
+            2 => "https://outlook.live.com/mail/0/deeplink/compose" +
+                 $"?to={recipient}" +
+                 $"&subject={encodedSubject}" +
+                 $"&body={encodedBody}",
+
+            // Default email application.
+            _ => $"mailto:{ReportEmailAddress}" +
+                 $"?subject={encodedSubject}" +
+                 $"&body={encodedBody}"
+        };
     }
 }
