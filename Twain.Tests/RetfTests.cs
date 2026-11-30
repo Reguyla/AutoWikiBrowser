@@ -1,6 +1,6 @@
-﻿using NUnit.Framework;
-using System.Threading;
-using System.Threading.Tasks;
+﻿#nullable enable
+
+using NUnit.Framework;
 using Twain.Core.Background;
 using Twain.Core.Parse;
 
