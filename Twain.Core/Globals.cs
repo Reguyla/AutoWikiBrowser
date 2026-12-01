@@ -26,7 +26,11 @@ namespace Twain.Core;
 /// </summary>
 public static class Globals
 {
-    private static readonly bool mSHTMLAvailable;
+    /// <summary>
+    /// Determines legacy MSHTML availability only when requested.
+    /// </summary>
+    private static readonly Lazy<bool> mSHTMLAvailable =
+        new(IsMshtmlAvailable);
 
     private static readonly bool Windows =
         Environment.OSVersion.VersionString.Contains("Windows");
@@ -36,11 +40,6 @@ public static class Globals
 
     private static readonly bool Mono =
         Type.GetType("Mono.Runtime") != null;
-
-    static Globals()
-    {
-        mSHTMLAvailable = IsMshtmlAvailable();
-    }
 
     private static bool IsMshtmlAvailable()
     {
@@ -98,15 +97,16 @@ public static class Globals
     }
 
     /// <summary>
-    /// Gets whether the legacy Microsoft.mshtml interop assembly is available
-    /// for browser-specific functionality.
+    /// Gets whether the legacy Microsoft.mshtml interop assembly
+    /// is available for browser-specific functionality.
     /// </summary>
     /// <remarks>
-    /// A value of <c>true</c> means the assembly could be loaded, but individual
-    /// browser interop operations may still fail at runtime and should remain
-    /// defensively guarded.
+    /// Availability is evaluated lazily to avoid loading legacy
+    /// browser dependencies during normal Twain initialization.
+    /// Retained for compatibility with the legacy AWB browser.
+    /// TODO: Remove when the legacy AWB browser is retired.
     /// </remarks>
-    public static bool MSHTMLAvailable => mSHTMLAvailable;
+    public static bool MSHTMLAvailable => mSHTMLAvailable.Value;
 
     #region Unit tests support
 
