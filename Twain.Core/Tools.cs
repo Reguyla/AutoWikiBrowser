@@ -29,6 +29,7 @@ using Twain.Core.API;
 using Twain.Core.Networking;
 using Twain.Core.Parse;
 using Twain.Core.Plugin;
+using Twain.Core.Versioning;
 
 namespace Twain.Core;
 
@@ -39,16 +40,27 @@ public static class Tools
 {
     static Tools()
     {
-        string OSVersionString = Environment.OSVersion.VersionString;
+        string OSVersionString =
+            Environment.OSVersion.VersionString;
 
-        DefaultUserAgentString = string.Format("Twain.Core/{0} ({1}; .NET CLR {2})", VersionString, OSVersionString, Environment.Version);
+        string releaseVersion =
+            ApplicationVersionInfo.ReleaseVersion;
+
+        DefaultUserAgentString = string.Format(
+            "Twain.Core/{0} ({1}; .NET CLR {2})",
+            releaseVersion,
+            OSVersionString,
+            Environment.Version);
 
         // https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy
-        AuthUserAgentString = string.Format("Twain.Core/{0} (###) {1} .NET CLR/{2}",
-            VersionString,
-            Regex.Replace(OSVersionString, @"^(.*) ([\d\.]+)$", "$1/$2"),
-            Environment.Version
-        );
+        AuthUserAgentString = string.Format(
+            "Twain.Core/{0} (###) {1} .NET CLR/{2}",
+            releaseVersion,
+            Regex.Replace(
+                OSVersionString,
+                @"^(.*) ([\d\.]+)$",
+                "$1/$2"),
+            Environment.Version);
     }
 
     public delegate void SetProgress(int percent);

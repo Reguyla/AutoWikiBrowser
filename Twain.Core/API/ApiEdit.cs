@@ -17,10 +17,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 using System.Globalization;
 using System.Net.Http.Headers;
-using System.Reflection;
 using System.Threading;
 using System.Xml;
 using Twain.Core.Controls;
+using Twain.Core.Versioning;
 
 namespace Twain.Core.API;
 
@@ -443,16 +443,16 @@ public class ApiEdit : IApiEdit
     /// </summary>
     private IWebProxy ProxySettings;
 
-    // TODO:
-    // Review the User-Agent string for modern .NET versions and verify that any
-    // changes remain compatible with MediaWiki expectations.
+    // TODO (Networking Modernization):
+    // Review user-agent formatting and contact information
+    // when HTTP request configuration is centralized.
     /// <summary>
-    /// Identifies Twain.Core,the host operating system, and the active
-    /// .NET runtime in outgoing HTTP requests.
+    /// Identifies Twain.Core, the application release version,
+    /// the host operating system, and the active .NET runtime
+    /// in outgoing HTTP requests.
     /// </summary>
-
     private static readonly string UserAgent =
-        $"Twain.Core ApiEdit/{Assembly.GetExecutingAssembly().GetName().Version} " +
+        $"Twain.Core ApiEdit/{ApplicationVersionInfo.ReleaseVersion} " +
         $"({Environment.OSVersion.VersionString}; .NET CLR {Environment.Version})";
 
     /// <summary>
