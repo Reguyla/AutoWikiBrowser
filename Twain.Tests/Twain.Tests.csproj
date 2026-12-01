@@ -20,8 +20,7 @@
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|AnyCPU'">
-		<DefineConstants>TRACE;UNITTEST</DefineConstants>
-		<PlatformTarget>x86</PlatformTarget>
+    		<DefineConstants>TRACE;UNITTEST</DefineConstants>
 	</PropertyGroup>
 
 	<ItemGroup>
