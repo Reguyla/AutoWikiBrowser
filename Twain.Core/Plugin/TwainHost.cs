@@ -1,4 +1,6 @@
-﻿namespace Twain.Core.Plugin;
+﻿using Twain.Core.Versioning;
+
+namespace Twain.Core.Plugin;
 
 /// <summary>
 /// Provides custom modules with access to Twain application
@@ -37,8 +39,7 @@ public sealed class TwainHost : ITwainHost
 
     /// <inheritdoc />
     public Version ApplicationVersion =>
-        typeof(TwainHost).Assembly.GetName().Version
-        ?? new Version(1, 0);
+        Version.Parse(ApplicationVersionInfo.ReleaseVersion);
 
     /// <inheritdoc />
     public string LanguageCode => Variables.LangCode;

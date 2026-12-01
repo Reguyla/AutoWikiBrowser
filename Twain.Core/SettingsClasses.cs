@@ -29,6 +29,7 @@ How to enable a new setting:
 using System.Windows.Forms;
 using System.Xml.Serialization;
 using Twain.Core.GeneralFixes;
+using Twain.Core.Versioning;
 
 namespace Twain.Core.TwainSettings;
 
@@ -82,8 +83,12 @@ public class UserPrefs
     [XmlAttribute("xml:space")]
     public string SpacePreserve = "preserve";
 
+    /// <summary>
+    /// Identifies the Twain application release associated
+    /// with these user preferences.
+    /// </summary>
     [XmlAttribute]
-    public string Version = Tools.VersionString;
+    public string Version = ApplicationVersionInfo.ReleaseVersion;
     public ProjectEnum Project = ProjectEnum.wikipedia;
     public string LanguageCode = "en";
     public string CustomProject = string.Empty;
@@ -167,6 +172,8 @@ public class UserPrefs
     {
         ArgumentNullException.ThrowIfNull(prefs);
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
+
+        prefs.Version = ApplicationVersionInfo.ReleaseVersion;
 
         List<Type> types = SavePluginSettings(prefs);
 

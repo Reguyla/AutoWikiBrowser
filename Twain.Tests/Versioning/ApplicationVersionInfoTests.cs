@@ -2,6 +2,7 @@
 
 using System.Reflection;
 using NUnit.Framework;
+using Twain.Core;
 using Twain.Core.Versioning;
 
 namespace Twain.Tests.Versioning;
@@ -105,5 +106,13 @@ public class ApplicationVersionInfoTests
         Assert.That(
             ApplicationVersionInfo.BuildConfiguration,
             Is.Not.Null.And.Not.Empty);
+    }
+
+    [Test]
+    public void SessionVersion_MatchesCurrentReleaseVersion()
+    {
+        Assert.That(
+            Session.AWBVersion,
+            Is.EqualTo(ApplicationVersionInfo.ReleaseVersion));
     }
 }

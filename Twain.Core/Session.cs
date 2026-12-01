@@ -23,6 +23,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using Twain.Core.API;
+using Twain.Core.Versioning;
 
 namespace Twain.Core;
 
@@ -466,22 +467,12 @@ public class Session
     }
 
     /// <summary>
-    /// Gets the version of the assembly containing the current session
-    /// implementation.
+    /// Gets the current Twain application release version.
     /// </summary>
     // TODO: Replace the legacy AWB-specific name when compatibility naming can
     // be changed without affecting consumers.
-    public static string AWBVersion
-    {
-        get
-        {
-            return Assembly
-                .GetExecutingAssembly()
-                .GetName()
-                .Version
-                .ToString();
-        }
-    }
+    public static string AWBVersion =>
+        ApplicationVersionInfo.ReleaseVersion;
 
     /// <summary>
     /// Gets the legacy URL for the current wiki's Twain configuration page.
