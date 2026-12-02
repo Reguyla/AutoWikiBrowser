@@ -139,7 +139,7 @@
                     <Button Grid.Column="5" Classes="twain-pane-header-button"
                             Padding="4,2" ToolTip.Tip="Delete the current page"
                             IsVisible="{Binding HasAdministrativeActions}"
-                            IsEnabled="{Binding AdministrativeOptions.CanDeleteCurrentPage}"
+                            IsEnabled="{Binding CanDeleteCurrentPage}"
                             Command="{Binding DeletePageCommand}">
                         <PathIcon Width="16" Height="16"
                                   Foreground="{DynamicResource TwainTextPrimaryBrush}"
@@ -149,7 +149,7 @@
                     <Button Grid.Column="6" Classes="twain-pane-header-button"
                             Padding="4,2" ToolTip.Tip="Move or rename the current page"
                             IsVisible="{Binding HasAdministrativeActions}"
-                            IsEnabled="{Binding AdministrativeOptions.CanMoveCurrentPage}"
+                            IsEnabled="{Binding CanMoveCurrentPage}"
                             Command="{Binding MovePageCommand}">
                         <PathIcon Width="16" Height="16"
                                   Foreground="{DynamicResource TwainTextPrimaryBrush}"
@@ -159,7 +159,7 @@
                     <Button Grid.Column="7" Classes="twain-pane-header-button"
                             Padding="4,2" ToolTip.Tip="Manage protection for the current page"
                             IsVisible="{Binding HasAdministrativeActions}"
-                            IsEnabled="{Binding AdministrativeOptions.CanProtectCurrentPage}"
+                            IsEnabled="{Binding CanProtectCurrentPage}"
                             Command="{Binding ProtectPageCommand}">
                         <PathIcon Width="16" Height="16"
                                   Foreground="{DynamicResource TwainTextPrimaryBrush}"

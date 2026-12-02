@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using Twain.Core.Workspaces.Panes;
 using Twain.UI.Options;
@@ -279,22 +280,102 @@ public sealed partial class PaneViewModel : ObservableObject
     {
         HeaderAction?.Invoke();
     }
-        private OptionsViewModel? _administrativeOptions;
+    private OptionsViewModel? _administrativeOptions;
 
+    /// <summary>
+    /// Gets or sets the administrative options associated with this pane.
+    /// </summary>
     public OptionsViewModel? AdministrativeOptions
     {
         get => _administrativeOptions;
         set
         {
-            if (SetProperty(ref _administrativeOptions, value))
+            if (ReferenceEquals(_administrativeOptions, value))
             {
-                OnPropertyChanged(nameof(HasAdministrativeActions));
+                return;
             }
+
+            if (_administrativeOptions is not null)
+            {
+                _administrativeOptions.PropertyChanged -=
+                    AdministrativeOptions_PropertyChanged;
+            }
+
+            SetProperty(ref _administrativeOptions, value);
+
+            if (_administrativeOptions is not null)
+            {
+                _administrativeOptions.PropertyChanged +=
+                    AdministrativeOptions_PropertyChanged;
+            }
+
+            OnPropertyChanged(nameof(HasAdministrativeActions));
+
+            NotifyAdministrativePermissionsChanged();
         }
     }
 
+    /// <summary>
+    /// Gets whether this pane supports administrative actions.
+    /// </summary>
     public bool HasAdministrativeActions =>
         AdministrativeOptions is not null;
+
+    /// <summary>
+    /// Gets whether the current page can be deleted.
+    /// </summary>
+    public bool CanDeleteCurrentPage =>
+        AdministrativeOptions?.CanDeleteCurrentPage == true;
+
+    /// <summary>
+    /// Gets whether the current page can be moved.
+    /// </summary>
+    public bool CanMoveCurrentPage =>
+        AdministrativeOptions?.CanMoveCurrentPage == true;
+
+    /// <summary>
+    /// Gets whether the current page's protection can be managed.
+    /// </summary>
+    public bool CanProtectCurrentPage =>
+        AdministrativeOptions?.CanProtectCurrentPage == true;
+
+    /// <summary>
+    /// Propagates administrative permission changes to the pane header.
+    /// </summary>
+    private void AdministrativeOptions_PropertyChanged(
+        object? sender,
+        PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(OptionsViewModel.CanDeleteCurrentPage):
+                OnPropertyChanged(nameof(CanDeleteCurrentPage));
+                break;
+
+            case nameof(OptionsViewModel.CanMoveCurrentPage):
+                OnPropertyChanged(nameof(CanMoveCurrentPage));
+                break;
+
+            case nameof(OptionsViewModel.CanProtectCurrentPage):
+                OnPropertyChanged(nameof(CanProtectCurrentPage));
+                break;
+
+            case null:
+            case "":
+                NotifyAdministrativePermissionsChanged();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Refreshes all administrative permission bindings.
+    /// </summary>
+    private void NotifyAdministrativePermissionsChanged()
+    {
+        OnPropertyChanged(nameof(CanDeleteCurrentPage));
+        OnPropertyChanged(nameof(CanMoveCurrentPage));
+        OnPropertyChanged(nameof(CanProtectCurrentPage));
+    }
 
     public Action? DeletePageAction { get; set; }
     public Action? MovePageAction { get; set; }

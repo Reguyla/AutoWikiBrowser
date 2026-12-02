@@ -45,12 +45,15 @@
                     ToolTip.Tip="Show or hide processing buttons" />
 
                 <!-- Shared article-processing toolbar. -->
-                <processingControls:ProcessingToolbarView
+                <Border
                     Grid.Column="1"
                     VerticalAlignment="Center"
-                    DataContext="{Binding Workspace.Options}"
-                    IsVisible="{Binding #TwainShellWindow.DataContext.IsToolbarExpanded,
-                                        DataType=vm:ShellViewModel}" />
+                    IsVisible="{Binding IsToolbarExpanded}">
+
+                    <processingControls:ProcessingToolbarView
+                        DataContext="{Binding Workspace.Options}" />
+
+                </Border>
 
 
                 <!-- Application update and workspace processing status. -->
