@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -6,11 +7,13 @@ using System.Threading.Tasks;
 using Twain.Core;
 using Twain.Core.Lists.Providers;
 using Twain.Core.Updates;
+using Twain.Core.Versioning;
 using Twain.UI.BotSettings;
 using Twain.UI.ErrorHandling;
 using Twain.UI.Lists.Providers;
 using Twain.UI.Settings;
 using Twain.UI.Shell;
+using Twain.UI.Splash;
 using Twain.UI.Templates;
 using Twain.UI.Themes;
 using Twain.UI.Views.Shell;
@@ -65,7 +68,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         ApplicationAppearanceSettings appearanceSettings =
-        ApplicationAppearanceSettingsStore.Load();
+            ApplicationAppearanceSettingsStore.Load();
 
         // Only apply themes currently supported by Twain.
         // Retired or unknown theme values fall back to Modern Light.
@@ -76,42 +79,107 @@ public partial class App : Application
         }
 
         ThemeManager.ApplyTheme(appearanceSettings.Theme);
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow =
-                new ShellWindow
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            SplashWindow splash =
+                new(ApplicationVersionInfo.ReleaseVersion);
+
+            splash.SetProgress(0, "Starting Twain...");
+
+            desktop.MainWindow = splash;
+
+            splash.Opened += async (_, _) =>
+            {
+                try
                 {
-                    DataContext =
-                        new ShellViewModel(
-                            appearanceSettings: appearanceSettings)
-                };
+                    await Dispatcher.UIThread.InvokeAsync(
+                        () => { },
+                        DispatcherPriority.Background);
 
-            ErrorHandler.ShowErrorDialog =
-                content =>
-                    ShowErrorDialog(
+                    InitializeDesktopShell(
                         desktop,
-                        content);
-
-            ErrorHandler.ShowErrorMessage =
-                (message, title) =>
-                    ShowErrorMessage(
-                        desktop,
-                        message,
-                        title);
-            AdvancedRegexHtmlScraper.ShowDialogAsync =
-                settings =>
-                    ShowAdvancedRegexHtmlScraperDialogAsync(
-                        desktop,
-                        settings);
-
-            SubstTemplates.ShowDialogAsync =
-                request =>
-                    ShowSubstTemplatesDialogAsync(
-                        desktop,
-                        request);
+                        appearanceSettings,
+                        splash);
+                }
+                catch
+                {
+                    desktop.Shutdown();
+                    throw;
+                }
+            };
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Initializes the desktop shell and application services while
+    /// displaying startup progress.
+    /// </summary>
+    /// <param name="desktop">
+    /// The active desktop application lifetime.
+    /// </param>
+    /// <param name="appearanceSettings">
+    /// The application appearance settings loaded during startup.
+    /// </param>
+    /// <param name="splash">
+    /// The splash window displaying startup progress.
+    /// </param>
+    private static void InitializeDesktopShell(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        ApplicationAppearanceSettings appearanceSettings,
+        SplashWindow splash)
+    {
+        splash.SetProgress(25, "Initializing workspace...");
+
+        ShellWindow shell =
+            new()
+            {
+                DataContext =
+                    new ShellViewModel(
+                        appearanceSettings: appearanceSettings)
+            };
+
+        desktop.MainWindow = shell;
+
+        splash.SetProgress(75, "Configuring application services...");
+
+        ErrorHandler.ShowErrorDialog =
+            content =>
+                ShowErrorDialog(
+                    desktop,
+                    content);
+
+        ErrorHandler.ShowErrorMessage =
+            (message, title) =>
+                ShowErrorMessage(
+                    desktop,
+                    message,
+                    title);
+
+        AdvancedRegexHtmlScraper.ShowDialogAsync =
+            settings =>
+                ShowAdvancedRegexHtmlScraperDialogAsync(
+                    desktop,
+                    settings);
+
+        SubstTemplates.ShowDialogAsync =
+            request =>
+                ShowSubstTemplatesDialogAsync(
+                    desktop,
+                    request);
+
+        splash.SetProgress(100, "Ready");
+
+        shell.Show();
+
+        splash.Close();
+
+        desktop.ShutdownMode =
+            ShutdownMode.OnLastWindowClose;
     }
 
     /// <summary>

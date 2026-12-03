@@ -77,14 +77,4 @@ public partial class SplashWindow : Avalonia.Controls.Window
         StartupProgressBar.Value =
             percent;
     }
-
-    /// <summary>
-    /// Closes the splash window when it is clicked.
-    /// </summary>
-    protected override void OnPointerPressed(
-        Avalonia.Input.PointerPressedEventArgs e)
-    {
-        base.OnPointerPressed(e);
-        Close();
-    }
 }
