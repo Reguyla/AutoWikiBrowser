@@ -49,11 +49,16 @@ public partial class ExitQuestionWindow :
             (message ?? string.Empty) +
             "Are you sure you want to exit?";
 
-        TimeAndEditsText.Text =
-            string.Format(
-                "You made {0} edits in {1}",
-                edits,
-                time);
+        TimeAndEditsText.IsVisible = edits > 0;
+
+        if (edits > 0)
+        {
+            TimeAndEditsText.Text =
+                string.Format(
+                    "You made {0} edits in {1}",
+                    edits,
+                    time);
+        }
     }
 
     /// <summary>

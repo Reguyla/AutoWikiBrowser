@@ -4,7 +4,7 @@ using Twain.UI.Themes;
 namespace Twain.UI.Settings;
 
 /// <summary>
-/// Stores application-wide appearance preferences.
+/// Stores application-wide appearance and behavior preferences.
 /// These settings are independent of wiki-specific settings.
 /// </summary>
 public sealed class ApplicationAppearanceSettings
@@ -51,4 +51,10 @@ public sealed class ApplicationAppearanceSettings
     /// pinned open in the editing workspace.
     /// </summary>
     public bool IsOptionsPinned { get; set; } = false;
+
+    /// <summary>
+    /// Gets or sets whether confirmation is required before
+    /// exiting the application.
+    /// </summary>
+    public bool AlwaysConfirmExit { get; set; } = true;
 }

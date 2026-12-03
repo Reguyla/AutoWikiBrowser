@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Twain.Core;
@@ -12,7 +13,9 @@ using Twain.UI.Controls;
 using Twain.UI.Controls.Lists;
 using Twain.UI.DBScanner;
 using Twain.UI.Disambiguation;
+using Twain.UI.Exit;
 using Twain.UI.ExternalPrograms;
+using Twain.UI.Settings;
 using Twain.UI.Shell;
 using Twain.UI.Talk;
 
@@ -31,9 +34,27 @@ public partial class ShellWindow : Window
         InitializeComponent();
 
         DataContextChanged += ShellWindow_DataContextChanged;
+
+        Closing += ShellWindow_Closing;
     }
 
     private ShellViewModel? _subscribedShellViewModel;
+
+    /// <summary>
+    /// Tracks the elapsed time since the application shell was created.
+    /// </summary>
+    private readonly Stopwatch _applicationSessionTimer =
+        Stopwatch.StartNew();
+
+    /// <summary>
+    /// Indicates whether an exit confirmation dialog is currently open.
+    /// </summary>
+    private bool _exitConfirmationInProgress;
+
+    /// <summary>
+    /// Indicates whether the user has confirmed application exit.
+    /// </summary>
+    private bool _exitConfirmed;
 
     private void ShellWindow_DataContextChanged(
         object? sender,
@@ -188,6 +209,84 @@ public partial class ShellWindow : Window
                 $"Unable to log out: {ex}");
 
             viewModel.LoginCompleted();
+        }
+    }
+
+    /// <summary>
+    /// Handles application exit requests and displays the exit
+    /// confirmation dialog when required by the user's preferences.
+    /// </summary>
+    private async void ShellWindow_Closing(
+        object? sender,
+        WindowClosingEventArgs e)
+    {
+        if (_exitConfirmed)
+        {
+            return;
+        }
+
+        if (DataContext is not ShellViewModel viewModel)
+        {
+            return;
+        }
+
+        if (_exitConfirmationInProgress)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (!viewModel.AppearanceSettings.AlwaysConfirmExit)
+        {
+            viewModel.Workspace.StopProcessingCommand.Execute(null);
+            return;
+        }
+
+        // Cancel the initial closing request while awaiting confirmation.
+        e.Cancel = true;
+
+        _exitConfirmationInProgress = true;
+
+        try
+        {
+            ExitQuestionWindow dialog = new(
+                _applicationSessionTimer.Elapsed,
+                viewModel.Workspace.TotalEdits,
+                string.Empty);
+
+            bool confirmed =
+                await dialog.ShowDialog<bool>(this);
+
+            if (!confirmed)
+            {
+                return;
+            }
+
+            if (dialog.CheckBoxDontAskAgain)
+            {
+                viewModel.AppearanceSettings.AlwaysConfirmExit = false;
+
+                ApplicationAppearanceSettingsStore.Save(
+                    viewModel.AppearanceSettings);
+            }
+
+            viewModel.Workspace.StopProcessingCommand.Execute(null);
+
+            // Allow the subsequent closing request to proceed
+            // without displaying another confirmation dialog.
+            _exitConfirmed = true;
+
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _exitConfirmed = false;
+
+            ErrorHandler.HandleException(ex);
+        }
+        finally
+        {
+            _exitConfirmationInProgress = false;
         }
     }
 

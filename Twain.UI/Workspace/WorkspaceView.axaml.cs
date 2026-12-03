@@ -1106,6 +1106,9 @@ public partial class WorkspaceView : UserControl
             shellViewModel.AppearanceSettings.EditBarDisplayMode =
                 PreferencesView.EditBarDisplayMode;
 
+            shellViewModel.AppearanceSettings.AlwaysConfirmExit =
+               PreferencesView.PrefAskForTerminate;
+
             // Persist the application appearance preferences.
             ApplicationAppearanceSettingsStore.Save(
                 shellViewModel.AppearanceSettings);

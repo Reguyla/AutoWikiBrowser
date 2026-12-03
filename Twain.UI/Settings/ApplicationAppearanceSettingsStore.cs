@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Twain.UI.Settings;
 
 /// <summary>
-/// Loads and saves application-wide appearance settings.
+/// Loads and saves application-wide appearance and behavior settings.
 /// </summary>
 public static class ApplicationAppearanceSettingsStore
 {

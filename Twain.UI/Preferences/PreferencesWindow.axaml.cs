@@ -62,6 +62,9 @@ public partial class PreferencesWindow : UserControl
         ShowEditBar = settings.ShowEditBar;
 
         EditBarDisplayMode = settings.EditBarDisplayMode;
+
+        PrefAskForTerminate =
+           settings.AlwaysConfirmExit;
     }
 
     /// <summary>
