@@ -184,6 +184,17 @@ public class Profiler
      */
 
     /// <summary>
+    /// Starts a profiling operation in Debug builds.
+    /// </summary>
+    /// <param name="message">
+    /// A description associated with the profiling operation.
+    /// </param>
+    [Conditional("DEBUG")]
+    public void Start(string message)
+    {
+    }
+
+    /// <summary>
     /// Records a profiling interval in Debug builds.
     /// </summary>
     /// <param name="message">
