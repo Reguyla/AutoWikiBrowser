@@ -44,6 +44,13 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore Twain.sln
 
+      - name: Display version information
+        run: >
+          dotnet msbuild Twain.Core/Twain.Core.csproj
+          -t:GetBuildVersion
+          -getProperty:BuildVersion,AssemblyVersion,AssemblyInformationalVersion
+          -p:Configuration=${{ matrix.configuration }}
+
       - name: Build solution
         run: >
           dotnet build Twain.sln
