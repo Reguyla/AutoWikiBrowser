@@ -23,8 +23,13 @@ using System.IO;
 using System.Windows.Forms;
 
 /// <summary>
-/// This static class holds paths of directories needed by AWB
+/// Provides centralized application data and storage paths for Twain.
 /// </summary>
+/// <remarks>
+/// Persistent user data is stored independently of the application
+/// installation directory so that preferences, caches, and diagnostic
+/// information can survive application updates and uninstallation.
+/// </remarks>
 public static class ApplicationPaths
 {
     private static string mAppData;
@@ -49,18 +54,46 @@ public static class ApplicationPaths
     private static string mUserData;
 
     /// <summary>
-    /// Application data directory specific to the current user
-    /// e.g. C:\Users\&lt;user&gt;\AppData\Local\AutoWikiBrowser\ on Windows 7, ~/.local/share/AutoWikiBrowser/ under Mono
+    /// Gets the directory used for persistent local diagnostic information.
     /// </summary>
+    public static string DiagnosticsDirectory =>
+        Path.Combine(UserData, "Diagnostics");
+
+    /// <summary>
+    /// Gets the path of the local diagnostic event log.
+    /// </summary>
+    public static string DiagnosticsLogFile =>
+        Path.Combine(DiagnosticsDirectory, "diagnostics.jsonl");
+
+    /// <summary>
+    /// Gets the path of the persistent application appearance settings.
+    /// </summary>
+    public static string AppearanceSettingsFile =>
+        Path.Combine(UserData, "appearance.json");
+
+    /// <summary>
+    /// Gets the persistent application data directory for the current user.
+    /// </summary>
+    /// <remarks>
+    /// This directory is separate from the Velopack-managed installation
+    /// directory and is not intended to be removed during uninstallation.
+    /// </remarks>
     public static string UserData
     {
         get
         {
-            if (mUserData != null) return mUserData;
+            if (mUserData != null)
+                return mUserData;
 
-            mUserData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Twain");
-            Directory.CreateDirectory(mUserData);
+            string directory = Path.Combine(
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData),
+                "TwainData");
+
+            Directory.CreateDirectory(directory);
+
+            mUserData = directory;
+
             return mUserData;
         }
     }

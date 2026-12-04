@@ -82,11 +82,8 @@ internal static class LocalDiagnosticReport
 
         try
         {
-            string directory = Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "AutoWikiBrowser",
-                "Diagnostics");
+            string directory =
+                ApplicationPaths.DiagnosticsDirectory;
 
             Directory.CreateDirectory(directory);
 

@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using System.Diagnostics;
 using System.Text;
+using Twain.Core;
 using Twain.Desktop.Updates;
 using Twain.Diagnostics;
 using Twain.UI.BotSettings;
@@ -28,6 +29,9 @@ internal static class Program
         // the application installs successfully and the install hook returns exit code
         // 0 when invoked manually.
         VelopackApp.Build().Run();
+
+        // Migrate persistent user data outside the installation directory.
+        ApplicationDataMigration.Migrate();
 
         InitializeDiagnostics();
 
@@ -63,20 +67,9 @@ internal static class Program
     {
         try
         {
-            string diagnosticsDirectory =
-                Path.Combine(
-                    Environment.GetFolderPath(
-                        Environment.SpecialFolder.LocalApplicationData),
-                    "Twain",
-                    "Diagnostics");
-
-            string diagnosticsFile =
-                Path.Combine(
-                    diagnosticsDirectory,
-                    "diagnostics.jsonl");
-
             TwainDiagnostics.Configure(
-                new LocalDiagnosticSink(diagnosticsFile));
+                new LocalDiagnosticSink(
+                    ApplicationPaths.DiagnosticsLogFile));
         }
         catch (Exception ex)
         {

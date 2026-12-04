@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using Twain.Core;
 
 namespace Twain.UI.Settings;
 
@@ -9,12 +10,8 @@ namespace Twain.UI.Settings;
 /// </summary>
 public static class ApplicationAppearanceSettingsStore
 {
-    private static readonly string SettingsFilePath =
-        Path.Combine(
-            Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData),
-            "Twain",
-            "appearance.json");
+    private static string SettingsFilePath =>
+        ApplicationPaths.AppearanceSettingsFile;
 
     /// <summary>
     /// Loads appearance settings, returning defaults if
