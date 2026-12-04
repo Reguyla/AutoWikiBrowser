@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <RootNamespace>Twain.Desktop</RootNamespace>
-    <OutputType>WinExe</OutputType>
-	  <TargetFramework>net10.0-windows7.0</TargetFramework>
-    <Nullable>enable</Nullable>
-	<ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-  </PropertyGroup>
+<PropertyGroup>
+  <RootNamespace>Twain.Desktop</RootNamespace>
+  <OutputType>WinExe</OutputType>
+  <TargetFramework>net10.0-windows7.0</TargetFramework>
+  <Nullable>enable</Nullable>
+  <ImplicitUsings>enable</ImplicitUsings>
+  <ApplicationManifest>app.manifest</ApplicationManifest>
+  <ApplicationIcon>..\Twain.UI\Assets\Twainlogo.ico</ApplicationIcon>
+</PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.1" />

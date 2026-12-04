@@ -8,11 +8,17 @@ $projectPath = Join-Path $repoRoot "Twain.Desktop\Twain.Desktop.csproj"
 $publishDir = Join-Path $repoRoot "artifacts\Twain\win-x64"
 
 $outputDir = Join-Path $repoRoot "artifacts\Releases"
+$iconPath = Join-Path $repoRoot "Twain.UI\Assets\Twainlogo.ico"
 
 Push-Location $repoRoot
 
 try
-{
+   {
+    # Verify that the application icon exists.
+    if (-not (Test-Path $iconPath -PathType Leaf))
+   {
+    throw "Twain application icon was not found: $iconPath"
+   }
     # Restore repository-local packaging tools.
     Write-Host "Restoring packaging tools..."
 
@@ -93,13 +99,14 @@ try
     Write-Host "Creating Velopack package..."
 
     dotnet tool run vpk -- pack `
-        --packId Twain `
-        --packVersion $twainVersion `
-        --packDir $publishDir `
-        --mainExe Twain.Desktop.exe `
-        --packTitle Twain `
-        --runtime win-x64 `
-        --outputDir $outputDir
+     --packId Twain `
+     --packVersion $twainVersion `
+     --packDir $publishDir `
+     --mainExe Twain.Desktop.exe `
+     --packTitle Twain `
+     --runtime win-x64 `
+     --icon $iconPath `
+     --outputDir $outputDir
 
     if ($LASTEXITCODE -ne 0)
     {
